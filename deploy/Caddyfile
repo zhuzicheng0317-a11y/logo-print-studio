@@ -1,0 +1,3 @@
+{$STUDIO_DOMAIN} {
+    reverse_proxy logo-print:8765
+}

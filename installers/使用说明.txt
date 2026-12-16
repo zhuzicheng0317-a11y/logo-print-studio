@@ -1,0 +1,14 @@
+Logo 打印工作站 · Flat V10 团队版
+
+固定网站：https://logo-print-studio.forgivingdell32.chatgpt.site
+GitHub：https://github.com/zhuzicheng0317-a11y/logo-print-studio
+
+请完整解压。Windows 用户看 Windows/README.txt，Mac 用户看 Mac/README.txt。
+workstation 文件夹是两个系统共用的程序，不能只解压启动文件。
+启动后保持终端运行。本机默认地址：http://127.0.0.1:8765/
+在网站上传原图、设置参数，点击发送到本机。
+本机网页可填写本人 OpenAI API Key 做 AI 扁平化设计。确认设计后，点击生成3MF。
+若没有 Key，直接使用原图本地识别并建模。
+若浏览器阻止跨窗口通信，网站下载制作单，本机手动导入，直接在本机下载3MF。
+网站访问使用 ChatGPT Sites 的共享权限，API 费用由对应 Key 所属项目承担。
+程序与标准件源文件均可由有权限的同事维护；不包含任何个人密钥。

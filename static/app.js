@@ -1,4 +1,5 @@
 import {ModelViewer} from './viewer.js';
+import {validateProject, readProject} from './project-contract.mjs';
 
 const $ = id => document.getElementById(id);
 const MAX_FILE_BYTES = 12 * 1024 * 1024;
@@ -17,6 +18,7 @@ function newSessionId() {
 // Keys and session IDs are intentionally never written to browser storage.
 const sessionId = newSessionId();
 const state = {
+  projectId: null,
   originalImage: null,
   originalName: 'logo',
   designImage: null,
@@ -267,6 +269,7 @@ $('upload').addEventListener('change', () => {
   if (!file || state.busy) return;
   runTask('正在读取图片…', async () => {
     invalidateGeometry();
+    state.projectId = null;
     state.originalImage = null;
     state.designImage = null;
     state.source = 'original';
@@ -430,6 +433,14 @@ $('go').addEventListener('click', () => runTask('正在准备矢量母版…', a
   $('modelMeta').textContent = `${size} · 色层 ${(layers * .1).toFixed(1)} mm · 拖动旋转`;
   setReport({...master.report, ...result.report});
   setStatus('3MF 已生成，可下载。请在切片软件中核对模型细节和颜色。');
+  if (state.projectId) {
+    window.dispatchEvent(new CustomEvent('logo-exported',{detail:{
+      projectId:state.projectId,
+      preview:base64Blob(master.preview.split(',')[1],'image/png'),
+      svg:new Blob([master.svg],{type:'image/svg+xml'}),
+      model:base64Blob(result.file,'model/3mf')
+    }}));
+  }
 }));
 
 $('search9').addEventListener('click', () => runTask('正在检索资源库…', async () => {
@@ -488,4 +499,43 @@ async function loadConfig() {
 
 $('secureWarning').hidden = secureKeyTransport;
 updateSource();
-loadConfig();
+export const applicationReady = loadConfig();
+export async function importProject(input) {
+  await applicationReady;
+  const p=validateProject(input);
+  if (state.busy) throw new Error('本机正在工作，请稍后导入。');
+  state.busy=true; updateControls();
+  try {
+    const dimensions=await imageDimensions(p.image);
+    if (dimensions.width*dimensions.height>20_000_000 || Math.max(dimensions.width,dimensions.height)>8192)
+      throw new Error('图片尺寸过大。');
+    invalidateGeometry();
+    state.projectId=p.projectId;
+    state.originalImage=p.image;
+    state.originalName=p.name;
+    state.designImage=null;
+    state.source='original';
+    $('approved').checked=false;
+    $('upload').value='';
+    $('asset9').value='';
+    $('instructions').value='';
+    $('designMeta').textContent='生成后请检查文字、造型和颜色';
+    $('fileInfo').textContent=p.name+' · 制作单已导入';
+    $('originalMeta').textContent=dimensions.width+' × '+dimensions.height+' 像素';
+    setImage('original',p.image); setImage('design',null);
+    const s=p.settings;
+    for (const id of ['width','colors','layers']) $(id).value=String(s[id]);
+    $('remove').checked=s.remove;
+    $('forceFill').checked=s.fill_white==='force';
+    $('fillWhite').value=s.fill_white==='off'?'off':'auto';
+    updateSource();
+    setStatus('制作单已载入。请核对设置。需要 AI 扁平化时填写自己的 Key；也可以直接本地生成 3MF。');
+  } finally {state.busy=false;updateControls();}
+}
+$('projectFile').addEventListener('change',async()=>{
+  const f=$('projectFile').files[0];
+  if (!f) return;
+  try {await importProject(await readProject(f));}
+  catch(e){setStatus(e.message||'制作单导入失败。','error');}
+  finally {$('projectFile').value='';}
+});

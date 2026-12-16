@@ -45,6 +45,7 @@ jobs:
               raise SystemExit('Workstation failed to start')
           PY
           python scripts/test_browser.py
+          python scripts/test_team_bridge.py
       - name: Save test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -53,5 +54,6 @@ jobs:
           path: |
             results/regression/
             reports/browser_checks.json
+            reports/team_bridge_checks.json
             reports/ui-preview.png
           retention-days: 7

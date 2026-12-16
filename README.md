@@ -130,3 +130,11 @@ python scripts/test_browser.py --help
 ## 团队继续开发
 
 同事获得仓库权限后，拉取代码 → 新建分支 → 修改和测试 → 提交 Pull Request → 合并。具体约定见 `CONTRIBUTING.md`。仓库不包含真实 API Key；不要把 Key、`.env` 或客户上传内容加入 Git。
+
+## 固定网站团队版
+
+网站：https://logo-print-studio.forgivingdell32.chatgpt.site
+
+团队同事下载 Windows/Mac 合并包后，完整解压，按平台 README 安装原生库和 Python，再双击启动文件。网页通过一个受控的跨窗口制作单协议连接本机；本机 API 不开放跨域。生成的 SVG、PNG、3MF 可回传网站。手动制作单导入是备用流程。密钥只在本机当前页面填写，不进入制作单、网站或 GitHub。
+
+修改团队网页请编辑 `website/`；本机 UI 在 `index.html`、`static/`。共享协议由 `static/project-contract.mjs` 定义。发布前运行 `python scripts/package_team.py --zip /path/logo-print-studio-windows-mac.zip --site /path/dist`。默认固定端口 8765。Native dependencies required: Windows MSYS2 UCRT64 Cairo/Potrace, macOS Homebrew Cairo/Potrace. 不依赖 Render。

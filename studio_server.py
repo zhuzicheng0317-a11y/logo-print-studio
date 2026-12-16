@@ -23,6 +23,10 @@ STATIC_FILES = {
     "/static/styles.css": ("static/styles.css", "text/css; charset=utf-8"),
     "/static/app.js": ("static/app.js", "text/javascript; charset=utf-8"),
     "/static/viewer.js": ("static/viewer.js", "text/javascript; charset=utf-8"),
+    "/static/online-link.mjs": ("static/online-link.mjs", "text/javascript; charset=utf-8"),
+    "/static/project-contract.mjs": ("static/project-contract.mjs", "text/javascript; charset=utf-8"),
+    "/static/site-config.mjs": ("static/site-config.mjs", "text/javascript; charset=utf-8"),
+
 }
 
 

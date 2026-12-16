@@ -1,0 +1,12 @@
+{
+  "passed": 6,
+  "checks": [
+    "actual_cross_origin_project_import",
+    "real_geometry_and_result_return",
+    "returned_3mf_valid_zip",
+    "stale_result_invalidated",
+    "manual_project_fallback",
+    "no_ai_requests_or_js_errors"
+  ],
+  "scope": "simulated HTTPS site origin plus actual local geometry and model generation, no paid API"
+}

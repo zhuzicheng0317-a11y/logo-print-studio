@@ -213,7 +213,7 @@ def recognize_master(d, owner, store=DEFAULT_STORE):
         return {**output, "master_id": master_id}
 
 
-def generate_master(d, owner, store=DEFAULT_STORE):
+def generate_master(d, owner, store=DEFAULT_STORE, mesh_inspector=None):
     if set(d) - {"master_id", "layers"}:
         raise ValueError("导出仅接受已预览的 master_id 和层数；修改图像或分色参数后请重新识别。")
     master_id = d.get("master_id")
@@ -232,6 +232,7 @@ def generate_master(d, owner, store=DEFAULT_STORE):
         meshes += list(standard())
         if not all(m.is_volume for _, _, m in meshes):
             raise ValueError("模型未通过水密和正体积检查。")
+        blender_report = mesh_inspector(meshes) if mesh_inspector else None
         preview = [dict(name=name, color=color, vertices=m.vertices.tolist(), faces=m.faces.tolist())
                    for name, color, m in meshes]
         model = io.BytesIO(export(preview))
@@ -241,10 +242,13 @@ def generate_master(d, owner, store=DEFAULT_STORE):
                 "width_mm": master.width, "surface_layers": layers,
                 "surface_thickness_mm": layers * .1,
                 "xy_geometry": "identical to the preview master; only Z is transformed",
+                "blender": blender_report,
             }, ensure_ascii=False))
         report = {**master.output["report"], **report, "mesh_count": len(meshes),
                   "all_meshes_watertight": True, "all_meshes_positive_volume": True,
                   "master_sha256": master.output["master_sha256"]}
+        if blender_report is not None:
+            report["blender"] = blender_report
         return {**master.output, "master_id": master_id, "report": report,
                 "file": base64.b64encode(model.getvalue()).decode(), "meshes": preview,
                 "colors": report["colors"]}

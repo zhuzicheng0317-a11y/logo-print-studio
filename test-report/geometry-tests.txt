@@ -1,0 +1,13 @@
+test_two_historical_and_four_generic_cases_export_valid_models (test_geometry.ActualEngineRegressionTests.test_two_historical_and_four_generic_cases_export_valid_models) ... ok
+test_repeated_layer_changes_reuse_surface_without_mutating_master (test_geometry.MasterConsistencyTests.test_repeated_layer_changes_reuse_surface_without_mutating_master) ... ok
+test_actual_seven_colour_template_resizes_filament_and_variant_fields (test_geometry.ProductionProfileTests.test_actual_seven_colour_template_resizes_filament_and_variant_fields) ... ok
+test_binary_standard_parts_and_templates_are_unchanged (test_geometry.ProductionProfileTests.test_binary_standard_parts_and_templates_are_unchanged) ... ok
+test_distinct_standard_materials_are_not_overwritten_by_logo_material (test_geometry.ProductionProfileTests.test_distinct_standard_materials_are_not_overwritten_by_logo_material) ... ok
+test_large_point_contact_is_not_silently_filled (test_geometry.TopologyRepairTests.test_large_point_contact_is_not_silently_filled) ... ok
+test_tiny_point_contact_is_resolved_without_overlap_or_gap (test_geometry.TopologyRepairTests.test_tiny_point_contact_is_resolved_without_overlap_or_gap) ... ok
+test_auto_fills_enclosed_counter_but_keeps_external_channel (test_geometry.WhiteFillTests.test_auto_fills_enclosed_counter_but_keeps_external_channel) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 16.009s
+
+OK

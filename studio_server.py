@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from master_store import MasterStore, MasterNotFound
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "10.1-byok"
+VERSION = "11.0-online"
 MAX_REQUEST = 20_000_000
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -53,6 +53,7 @@ class StudioServer(ThreadingHTTPServer):
         self.public_origin = public_origin.rstrip("/")
         self.image_client_factory = image_client_factory
         self.masters = MasterStore()
+        self.require_blender = os.getenv("STUDIO_BLENDER_REQUIRED", "1") != "0"
         self._active = set()
         self._active_lock = threading.RLock()
         if self.public_origin:
@@ -97,7 +98,7 @@ class StudioServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "LogoPrintStudio/10.1"
+    server_version = "LogoPrintStudio/11.0"
     sys_version = ""
 
     def log_message(self, *args):
@@ -136,12 +137,15 @@ class Handler(BaseHTTPRequestHandler):
             self._host()
             if self.path == "/api/config":
                 from ai_image import SUPPORTED_MODELS, DEFAULT_MODEL
+                from blender_interface import blender_available
                 self._send({"version": VERSION, "models": SUPPORTED_MODELS,
                             "default_model": DEFAULT_MODEL, "token_required": bool(self.server.token),
                             "mode": "team" if self.server.team else "local",
+                            "blender_available": blender_available(), "blender_required": self.server.require_blender,
                             "api_key_storage": "request_only", "master_ttl_seconds": self.server.masters.ttl})
             elif self.path == "/health":
-                self._send({"status": "ok", "version": VERSION})
+                from blender_interface import blender_available
+                self._send({"status": "ok", "version": VERSION, "blender_available": blender_available(), "blender_required": self.server.require_blender})
             elif self.path in STATIC_FILES:
                 path, mime = STATIC_FILES[self.path]
                 self._send((ROOT / path).read_bytes(), content_type=mime)
@@ -204,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
                                 client_factory=self.server.image_client_factory)
             else:
                 if self.headers.get("X-OpenAI-Key"):
-                    raise RequestError("本地功能不需要 API Key，请刷新页面重试。", 400, "unexpected_api_key")
+                    raise RequestError("矢量和建模功能不需要 API Key，请刷新页面重试。", 400, "unexpected_api_key")
                 if self.path == "/search":
                     from assets9 import search
                     query = d.get("query", "")
@@ -215,8 +219,11 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     from route9 import recognize_master, generate_master
                     with self.server.operation(owner, "geometry"):
-                        fn = generate_master if self.path == "/generate" else recognize_master
-                        result = fn(d, owner, self.server.masters)
+                        if self.path == "/generate":
+                            from blender_interface import build_and_validate
+                            result = generate_master(d, owner, self.server.masters, mesh_inspector=build_and_validate if self.server.require_blender else None)
+                        else:
+                            result = recognize_master(d, owner, self.server.masters)
             self._send(result)
         except RequestError as exc:
             self._send({"error": str(exc), "code": exc.code}, exc.status)
@@ -233,7 +240,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Geometry errors originate in local validation, never provider output.
                 self._send({"error": str(exc), "code": "geometry_validation_failed"}, 422)
             else:
-                self._send({"error": "任务未完成，请检查图片、参数和本地运行依赖后重试。", "code": "processing_failed"}, 500)
+                self._send({"error": "任务未完成，请检查图片、参数和云端运行依赖后重试。", "code": "processing_failed"}, 500)
 
 
 def create_server(host="127.0.0.1", port=8765, **options):

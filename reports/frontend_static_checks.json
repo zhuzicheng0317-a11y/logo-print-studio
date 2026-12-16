@@ -1,0 +1,23 @@
+{
+  "scope": "static checks only; runtime checks separate",
+  "passed": 4,
+  "checks": [
+    {
+      "check": "static/app.js syntax",
+      "status": "pass"
+    },
+    {
+      "check": "static/viewer.js syntax",
+      "status": "pass"
+    },
+    {
+      "check": "HTML ids unique and referenced elements present",
+      "status": "pass"
+    },
+    {
+      "check": "no browser persistent key storage calls",
+      "status": "pass"
+    }
+  ],
+  "element_ids": 64
+}

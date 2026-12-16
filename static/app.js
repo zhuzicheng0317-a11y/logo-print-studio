@@ -1,0 +1,491 @@
+import {ModelViewer} from './viewer.js';
+
+const $ = id => document.getElementById(id);
+const MAX_FILE_BYTES = 12 * 1024 * 1024;
+const imageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const secureKeyTransport = location.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
+function newSessionId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+// Keys and session IDs are intentionally never written to browser storage.
+const sessionId = newSessionId();
+const state = {
+  originalImage: null,
+  originalName: 'logo',
+  designImage: null,
+  source: 'original',
+  revision: 0,
+  master: null,
+  model: null,
+  busy: false,
+  tokenRequired: false,
+  keyChecked: false,
+};
+
+const viewer = new ModelViewer($('c'), message => {
+  $('viewerEmpty').hidden = false;
+  $('viewerEmpty').replaceChildren();
+  const heading = document.createElement('strong');
+  heading.textContent = message;
+  $('viewerEmpty').append(heading);
+});
+
+function setStatus(message, kind = 'idle') {
+  $('status').textContent = message;
+  $('statusBox').dataset.state = kind;
+  $('statusSpinner').hidden = kind !== 'running';
+}
+
+function canUseSource() {
+  return !!state.originalImage && (state.source === 'original' || (state.designImage && $('approved').checked));
+}
+
+function hasAccessToken() {
+  return !state.tokenRequired || !!$('token').value.trim();
+}
+
+function updateControls() {
+  for (const control of document.querySelectorAll('[data-lock]')) control.disabled = state.busy;
+  if (!secureKeyTransport) $('apiKey').disabled = true;
+  if ($('forceFill').checked) $('fillWhite').disabled = true;
+  const keyAvailable = !!$('apiKey').value.trim() && secureKeyTransport;
+  const access = hasAccessToken();
+  $('checkKey').disabled = state.busy || !keyAvailable || !access;
+  $('clearKey').disabled = !$('apiKey').value;
+  $('showKey').disabled = !$('apiKey').value;
+  $('redesign').disabled = state.busy || !keyAvailable || !state.originalImage || !access;
+  $('recognize').disabled = state.busy || !canUseSource() || !access;
+  $('go').disabled = state.busy || !canUseSource() || !access;
+  $('search9').disabled = state.busy || !access;
+  $('approved').disabled = state.busy || !state.designImage || state.source !== 'design';
+  $('toggleSource').disabled = state.busy || !state.designImage;
+  $('svgSave').disabled = state.busy || !state.master;
+  $('previewSave').disabled = state.busy || !state.master;
+  $('save').disabled = state.busy || !state.model;
+  $('keyBadge').textContent = keyAvailable ? (state.keyChecked ? '连接已检查' : '已填写') : '未填写';
+  $('keyBadge').dataset.state = keyAvailable ? 'ready' : 'empty';
+  document.body.setAttribute('aria-busy', String(state.busy));
+}
+
+function updateSource() {
+  const isDesign = state.source === 'design';
+  $('originalSource').hidden = !state.originalImage || isDesign;
+  $('designSource').hidden = !state.designImage || !isDesign;
+  $('originalCard').classList.toggle('active', !!state.originalImage && !isDesign);
+  $('designCard').classList.toggle('active', !!state.designImage && isDesign);
+  $('designReview').hidden = !state.designImage;
+  $('toggleSource').textContent = isDesign ? '改用原图识别' : '使用此 AI 设计';
+  if (!state.originalImage) {
+    $('sourceBadge').textContent = '等待上传';
+    $('sourceHint').textContent = '上传后可直接本地识别，也可先用 GPT Image 生成平面设计。';
+  } else if (isDesign) {
+    $('sourceBadge').textContent = $('approved').checked ? '使用已确认设计' : 'AI 设计待确认';
+    $('sourceHint').textContent = $('approved').checked
+      ? '将用这张已确认的平面设计建立矢量母版，再生成 3MF。'
+      : '请检查文字、外形与关键色块。确认设计后才会进入本地识别和建模。';
+  } else {
+    $('sourceBadge').textContent = '使用原图';
+    $('sourceHint').textContent = '将直接用原图进行本地识别，无需调用图像 API。';
+  }
+  updateControls();
+}
+
+function setImage(id, source) {
+  const element = $(id);
+  element.hidden = !source;
+  if (source) element.src = source;
+  else element.removeAttribute('src');
+  const empty = $(`${id}Empty`);
+  if (empty) empty.hidden = !!source;
+}
+
+function resetViewer() {
+  viewer.clear();
+  $('viewerEmpty').hidden = false;
+  $('viewerEmpty').replaceChildren();
+  const heading = document.createElement('strong');
+  heading.textContent = '模型将在这里显示';
+  const hint = document.createElement('span');
+  hint.textContent = '点击「生成 3MF 模型」查看本次结果。';
+  $('viewerEmpty').append(heading, hint);
+  $('modelMeta').textContent = '拖动旋转 · 装配和双盘视图为位置示意';
+}
+
+function invalidateGeometry() {
+  state.revision++;
+  state.master = null;
+  state.model = null;
+  setImage('flat', null);
+  $('masterBadge').hidden = true;
+  $('vectorMeta').textContent = '与 3MF 使用同一份矢量分区';
+  $('reportPanel').hidden = true;
+  $('report').textContent = '';
+  resetViewer();
+  updateControls();
+}
+
+async function apiFetch(path, body, {ai = false} = {}) {
+  const headers = {'Content-Type': 'application/json', 'X-Studio-Session': sessionId};
+  const token = $('token').value.trim();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (ai) {
+    if (!secureKeyTransport) throw new Error('请通过 HTTPS 或本机地址使用 API Key。');
+    const key = $('apiKey').value.trim();
+    if (!key) throw new Error('请在「接入自己的 OpenAI API」中填写 API Key。');
+    headers['X-OpenAI-Key'] = key;
+  }
+  let response;
+  try {
+    response = await fetch(path, {
+      method: 'POST', headers, body: JSON.stringify(body),
+      cache: 'no-store', credentials: 'same-origin', redirect: 'error',
+    });
+  } catch (_) {
+    throw new Error(ai
+      ? '无法连接工作站。若刚才已提交生图，请先确认请求结果，再决定是否重试。'
+      : '无法连接工作站，请检查程序是否正在运行。');
+  }
+  let data;
+  try { data = await response.json(); }
+  catch (_) { throw new Error('工作站未返回有效结果，请检查服务状态。'); }
+  if (!response.ok || data.error) {
+    const error = new Error(typeof data.error === 'string' ? data.error : `请求失败（${response.status}）。`);
+    error.code = data.code;
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function runTask(message, action) {
+  if (state.busy) return;
+  state.busy = true;
+  updateControls();
+  setStatus(message, 'running');
+  try { await action(); }
+  catch (error) {
+    if (error.code === 'master_expired') {
+      invalidateGeometry();
+      setStatus('矢量母版已过期，请点击「本地识别」重新建立，再生成 3MF。', 'error');
+    } else setStatus(error.message || '操作未完成，请检查输入后重试。', 'error');
+  }
+  finally { state.busy = false; updateControls(); }
+}
+
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('图片读取失败，请重新选择。'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function imageDimensions(source) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve({width: image.naturalWidth, height: image.naturalHeight});
+    image.onerror = () => reject(new Error('无法读取这张图片，请使用 PNG、JPG 或 WebP。'));
+    image.src = source;
+  });
+}
+
+function numberValue(id, minimum, maximum, integer = false) {
+  const value = Number($(id).value);
+  if (!Number.isFinite(value) || value < minimum || value > maximum || (integer && !Number.isInteger(value))) {
+    $(id).focus();
+    throw new Error(id === 'width' ? 'Logo 最大边长需在 15–80 mm 之间。' : '请检查颜色数或表层层数。');
+  }
+  return value;
+}
+
+function recognitionInput() {
+  if (!state.originalImage) throw new Error('请先上传 Logo 图片。');
+  if (state.source === 'design' && !$('approved').checked) throw new Error('请先检查并确认 AI 设计，或改用原图识别。');
+  return {
+    image: state.source === 'design' ? state.designImage : state.originalImage,
+    design_approved: state.source === 'design',
+    width: numberValue('width', 15, 80),
+    colors: numberValue('colors', 1, 3, true),
+    remove: $('remove').checked,
+    fill_white: $('forceFill').checked ? 'force' : $('fillWhite').value,
+    asset_id: $('asset9').value.trim(),
+  };
+}
+
+function setReport(report) {
+  $('report').textContent = JSON.stringify(report || {}, null, 2);
+  $('reportPanel').hidden = false;
+}
+
+async function buildMaster() {
+  const revision = state.revision;
+  const result = await apiFetch('/recognize', recognitionInput());
+  if (revision !== state.revision) throw new Error('图片或参数已变化，请重新识别。');
+  if (!result.master_id || !result.svg || !result.preview) throw new Error('工作站未生成完整矢量母版，请重试本地识别。');
+  state.master = {id: result.master_id, svg: result.svg, preview: result.preview, report: result.report, revision};
+  setImage('flat', result.preview);
+  $('masterBadge').hidden = false;
+  $('vectorMeta').textContent = '2048 px 预览 · 3MF 使用此矢量母版';
+  setReport(result.report);
+  updateControls();
+  return state.master;
+}
+
+function outputName(extension, suffix = '') {
+  const name = state.originalName.replace(/\.[^.]*$/, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 80) || 'logo';
+  return `${name}${suffix}.${extension}`;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function base64Blob(payload, mime) {
+  const binary = atob(payload);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], {type: mime});
+}
+
+$('upload').addEventListener('change', () => {
+  const file = $('upload').files[0];
+  if (!file || state.busy) return;
+  runTask('正在读取图片…', async () => {
+    invalidateGeometry();
+    state.originalImage = null;
+    state.designImage = null;
+    state.source = 'original';
+    $('approved').checked = false;
+    setImage('original', null);
+    setImage('design', null);
+    $('designMeta').textContent = '生成后请检查文字、造型和颜色';
+    $('originalMeta').textContent = '原始造型参考';
+    $('fileInfo').textContent = '正在读取…';
+    updateSource();
+    if (!imageTypes.has(file.type)) {
+      $('fileInfo').textContent = '图片格式不支持，请重新选择。';
+      throw new Error('请选择 PNG、JPG 或 WebP 图片。');
+    }
+    if (!file.size || file.size > MAX_FILE_BYTES) {
+      $('fileInfo').textContent = '文件太大或为空，请重新选择。';
+      throw new Error('图片大小需在 12 MB 以内。');
+    }
+    const image = await readFile(file);
+    const dimensions = await imageDimensions(image);
+    state.originalImage = image;
+    state.originalName = file.name;
+    setImage('original', image);
+    $('originalMeta').textContent = `${dimensions.width} × ${dimensions.height} 像素`;
+    $('fileInfo').textContent = `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB`;
+    updateSource();
+    setStatus('图片已载入。可直接本地识别，也可填写自己的 API Key 生成平面设计。');
+  });
+});
+
+$('apiKey').addEventListener('input', () => {
+  state.keyChecked = false;
+  $('connectionStatus').textContent = '连接检查不会生成图片。';
+  updateControls();
+});
+
+$('showKey').addEventListener('click', () => {
+  const show = $('apiKey').type === 'password';
+  $('apiKey').type = show ? 'text' : 'password';
+  $('showKey').textContent = show ? '隐藏' : '显示';
+  $('showKey').setAttribute('aria-pressed', String(show));
+  $('showKey').setAttribute('aria-label', show ? '隐藏 API Key' : '显示 API Key');
+});
+
+function clearKey() {
+  $('apiKey').value = '';
+  $('apiKey').type = 'password';
+  $('showKey').textContent = '显示';
+  $('showKey').setAttribute('aria-pressed', 'false');
+  $('showKey').setAttribute('aria-label', '显示 API Key');
+  state.keyChecked = false;
+  $('connectionStatus').textContent = 'Key 已从当前页面清除。';
+  updateControls();
+}
+
+$('clearKey').addEventListener('click', clearKey);
+window.addEventListener('pagehide', () => {
+  clearKey();
+  $('token').value = '';
+});
+
+$('token').addEventListener('input', () => {
+  state.keyChecked = false;
+  $('connectionStatus').textContent = '访问令牌已更新，可重新检查 API 连接。';
+  updateControls();
+});
+
+$('model').addEventListener('change', () => {
+  state.keyChecked = false;
+  $('connectionStatus').textContent = '模型已切换，可重新检查连接。';
+  updateControls();
+});
+
+$('checkKey').addEventListener('click', () => runTask('正在检查 API 连接，不会生成图片…', async () => {
+  try {
+    const keyAtRequest = $('apiKey').value;
+    await apiFetch('/ai/check', {model: $('model').value}, {ai: true});
+    if (keyAtRequest === $('apiKey').value && keyAtRequest) {
+      state.keyChecked = true;
+      $('connectionStatus').textContent = 'Key 与模型访问已检查；生图额度和权限以实际调用为准。';
+      setStatus('API 连接检查完成。检查没有生成图片，也不会自动开始生图。');
+    } else setStatus('连接检查已结束，当前页面的 Key 已清除。');
+  } catch (error) {
+    state.keyChecked = false;
+    $('connectionStatus').textContent = error.message;
+    throw error;
+  }
+}));
+
+$('redesign').addEventListener('click', () => runTask('GPT Image 正在重建平面设计，请稍候…', async () => {
+  if (!state.originalImage) throw new Error('请先上传图片。');
+  const revision = state.revision;
+  const result = await apiFetch('/ai/redesign', {
+    image: state.originalImage,
+    instructions: $('instructions').value.trim(),
+    model: $('model').value,
+    quality: $('quality').value,
+  }, {ai: true});
+  if (revision !== state.revision) throw new Error('原图或参数已变化，请重新检查设计。');
+  if (typeof result.image !== 'string' || !result.image.startsWith('data:image/png;base64,')) throw new Error('API 未返回可预览的 PNG 图片。');
+  const dimensions = await imageDimensions(result.image);
+  invalidateGeometry();
+  state.designImage = result.image;
+  state.source = 'design';
+  $('approved').checked = false;
+  setImage('design', result.image);
+  $('designMeta').textContent = `${result.model || $('model').value} · ${dimensions.width} × ${dimensions.height} 像素`;
+  updateSource();
+  setStatus('平面设计已生成。请检查文字、外形和颜色，勾选确认后进行本地识别。');
+}));
+
+$('approved').addEventListener('change', () => {
+  invalidateGeometry();
+  updateSource();
+  setStatus($('approved').checked ? 'AI 设计已确认，可以建立矢量母版或生成 3MF。' : 'AI 设计尚未确认，请先检查设计。');
+});
+
+$('toggleSource').addEventListener('click', () => {
+  if (state.busy || !state.designImage) return;
+  state.source = state.source === 'design' ? 'original' : 'design';
+  $('approved').checked = false;
+  invalidateGeometry();
+  updateSource();
+  setStatus(state.source === 'original' ? '已改用原图。之前的 AI 设计仍可查看，原图识别无需 API。' : '已选择 AI 设计，请检查并勾选确认。');
+});
+
+for (const control of document.querySelectorAll('[data-geometry]')) {
+  control.addEventListener('input', () => {
+    invalidateGeometry();
+    if (state.originalImage) setStatus('参数已更新，请重新识别或生成模型。旧下载结果已清除。');
+    $('fillHelp').textContent = $('forceFill').checked
+      ? '当前已启用高级设置中的强制填充，请核对外部凹口。'
+      : ($('fillWhite').value === 'auto'
+        ? '自动模式用白色填充封闭孔洞，开放的外部空隙继续保留。'
+        : '保留镂空区域。背板仍会按历史算法连接图形。');
+  });
+}
+
+$('recognize').addEventListener('click', () => runTask('正在建立矢量母版…', async () => {
+  invalidateGeometry();
+  await buildMaster();
+  setStatus('矢量母版已生成。可下载 SVG 和高清预览，或使用此母版生成 3MF。');
+}));
+
+$('go').addEventListener('click', () => runTask('正在准备矢量母版…', async () => {
+  const layers = numberValue('layers', 3, 8, true);
+  if (!state.master || state.master.revision !== state.revision) await buildMaster();
+  const master = state.master;
+  state.model = null;
+  resetViewer();
+  setStatus('正在使用已确认的矢量母版生成 3MF…', 'running');
+  const result = await apiFetch('/generate', {master_id: master.id, layers});
+  if (master !== state.master || master.revision !== state.revision) throw new Error('矢量母版已变化，请重新生成模型。');
+  if (!result.file || !Array.isArray(result.meshes)) throw new Error('工作站未返回完整的 3MF，请重试生成模型。');
+  state.model = result;
+  $('viewerEmpty').hidden = true;
+  viewer.setData(result.meshes);
+  const width = Number(result.width);
+  const height = Number(result.height);
+  const size = Number.isFinite(width) && Number.isFinite(height) ? `${width.toFixed(2)} × ${height.toFixed(2)} mm` : '模型已生成';
+  $('modelMeta').textContent = `${size} · 色层 ${(layers * .1).toFixed(1)} mm · 拖动旋转`;
+  setReport({...master.report, ...result.report});
+  setStatus('3MF 已生成，可下载。请在切片软件中核对模型细节和颜色。');
+}));
+
+$('search9').addEventListener('click', () => runTask('正在检索资源库…', async () => {
+  const query = $('brand').value.trim();
+  if (!query) throw new Error('请先填写品牌或资源关键词。');
+  const result = await apiFetch('/search', {query});
+  $('hits').hidden = false;
+  $('hits').textContent = JSON.stringify(result, null, 2);
+  setStatus('资源检索完成，请核对来源、版本与造型后再选择。');
+}));
+
+$('svgSave').addEventListener('click', () => {
+  if (state.master && !state.busy) downloadBlob(new Blob([state.master.svg], {type: 'image/svg+xml'}), outputName('svg', '-master'));
+});
+$('previewSave').addEventListener('click', () => {
+  if (state.master && !state.busy) downloadBlob(base64Blob(state.master.preview.split(',')[1], 'image/png'), outputName('png', '-preview-2048'));
+});
+$('save').addEventListener('click', () => {
+  if (state.model && !state.busy) downloadBlob(base64Blob(state.model.file, 'model/3mf'), outputName('3mf', '-logo-plant'));
+});
+
+for (const mode of ['assembly', 'plates']) {
+  $(mode).addEventListener('click', () => {
+    viewer.setMode(mode);
+    $('assembly').setAttribute('aria-pressed', String(mode === 'assembly'));
+    $('plates').setAttribute('aria-pressed', String(mode === 'plates'));
+  });
+}
+
+async function loadConfig() {
+  try {
+    const response = await fetch('/api/config', {cache: 'no-store', credentials: 'same-origin', redirect: 'error'});
+    if (!response.ok) throw new Error('Configuration unavailable');
+    const config = await response.json();
+    if (Array.isArray(config.models) && config.models.length) {
+      $('model').replaceChildren();
+      for (const model of config.models) {
+        const option = document.createElement('option');
+        option.value = model.id;
+        option.textContent = model.label || model.id;
+        $('model').append(option);
+      }
+      if (config.models.some(model => model.id === config.default_model)) $('model').value = config.default_model;
+    }
+    state.tokenRequired = !!config.token_required;
+    if (state.tokenRequired) {
+      $('accessSettings').open = true;
+      $('accessSettings').closest('.advanced').open = true;
+      setStatus('此工作站已开启访问令牌，请先在高级设置中填写管理员提供的令牌。');
+    }
+  } catch (_) {
+    setStatus('暂时无法读取工作站配置。请确认本地程序已启动，再刷新页面。', 'error');
+  }
+  updateControls();
+}
+
+$('secureWarning').hidden = secureKeyTransport;
+updateSource();
+loadConfig();

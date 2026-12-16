@@ -1,0 +1,9 @@
+# Versions exercised for the 10.1 integration on Python 3.12.
+numpy==2.3.5
+opencv-python-headless==5.1.0.95
+trimesh==5.2.5
+shapely==2.2.0
+Pillow==13.0.0
+scipy==1.17.0
+CairoSVG==2.9.1
+openai==3.71.0

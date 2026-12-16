@@ -1,0 +1,12 @@
+services:
+  logo-print:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      STUDIO_HOST: 0.0.0.0
+      STUDIO_PORT: "8765"
+      STUDIO_PUBLIC_ORIGIN: http://localhost:8765
+      LOGO_NO_BROWSER: "1"
+    restart: unless-stopped
+    # API keys are supplied per request in the UI, never configured here.

@@ -1,0 +1,813 @@
+{
+  "generated_at": "2026-12-16T16:33:18.869661+08:00",
+  "scope": "2 historical approved flat images + 4 synthetic generic cases; offline engine regression",
+  "live_image_api_called": false,
+  "slicer_executed": false,
+  "physical_print_executed": false,
+  "asset_sha256": {
+    "standard171.3mf": "3b0eb731e6df5cdca771c7d502d0dd3b4ab79f8559384d741abb00c1fbb319e9",
+    "template.3mf": "bca40bb4cc3102fff2f50f0cc9a4357547f3417625e593d6448bfdcf4186c635",
+    "reference.3mf": "71e06328c239852cbce0ffd19dbd48bca5853ec7953dc393c182506c127b2369",
+    "standard.stl": "b4f4228695ff325e07f0d8fbb2a2881df822442ec771961e7dbd7619520f1447",
+    "stem156.stl": "060062507cb9c4397bd47c1b2f5fb2a1636adb93dabb2da73ad5d2d77be1e00e"
+  },
+  "cases": [
+    {
+      "sample": "heart",
+      "status": "passed",
+      "input_size_px": [
+        1369,
+        1149
+      ],
+      "preview_size_px": [
+        2048,
+        1933
+      ],
+      "silhouette_area_mm2": 706.78848258,
+      "coverage_error_mm2": 0.0,
+      "region_overlap_mm2": 0.0,
+      "master_sha256": "2a4ca6415bae356ec7da10754793b1307991a8485fe3b27eb387417f991b310d",
+      "surface_checks": [
+        {
+          "region": 1,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        },
+        {
+          "region": 0,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        }
+      ],
+      "engine_report": {
+        "selected": "已确认平面设计 → Heritage / Potrace",
+        "candidates": [],
+        "fill_white": "auto",
+        "input_resolution": [
+          1369,
+          1149
+        ],
+        "design_approved": true,
+        "master_adjustment_mm2": 0.0,
+        "shared_topology_adjustment_mm2": 0.0,
+        "repaired_regions": [],
+        "point_contact_repairs": [],
+        "shared_overlap_mm2": 0.0,
+        "coverage_error_mm2": 0.0,
+        "geometry_source": "frozen_surface_meshes",
+        "contour_tolerance_mm": 0.008,
+        "preview_long_edge_px": 2048,
+        "widths": [
+          {
+            "color": 0,
+            "estimated_p10_width_mm": 8.498
+          },
+          {
+            "color": 1,
+            "estimated_p10_width_mm": 7.017
+          }
+        ],
+        "recommended_width_mm": 30.83,
+        "colors": 2,
+        "mesh_count": 6,
+        "all_meshes_watertight": true,
+        "all_meshes_positive_volume": true,
+        "master_sha256": "2a4ca6415bae356ec7da10754793b1307991a8485fe3b27eb387417f991b310d"
+      },
+      "model": {
+        "zip_crc_passed": true,
+        "parts": [
+          {
+            "name": "Pot",
+            "triangles": 27576,
+            "volume_mm3": 3926.7117141,
+            "watertight": true
+          },
+          {
+            "name": "Soil",
+            "triangles": 18296,
+            "volume_mm3": 716.38162712,
+            "watertight": true
+          },
+          {
+            "name": "Stem",
+            "triangles": 2984,
+            "volume_mm3": 1210.73570944,
+            "watertight": true
+          },
+          {
+            "name": "Logo backing",
+            "triangles": 2620,
+            "volume_mm3": 2673.22583636,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 1",
+            "triangles": 992,
+            "volume_mm3": 343.10587363,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 0",
+            "triangles": 432,
+            "volume_mm3": 80.96721592,
+            "watertight": true
+          }
+        ],
+        "plate_sequences": [
+          "by object",
+          "by layer"
+        ],
+        "embedded_master_sha256": "2a4ca6415bae356ec7da10754793b1307991a8485fe3b27eb387417f991b310d",
+        "filament_slots": 5,
+        "filament_variant_rows": 10,
+        "printer_model_in_preserved_template": "Bambu Lab P2S",
+        "nozzle_mm": [
+          "0.2"
+        ],
+        "line_width_mm": "0.2",
+        "layer_height_mm": "0.1",
+        "drying_device_vectors": "preserved; legacy per-filament grouping not verified"
+      },
+      "seconds": 5.688,
+      "fixture_kind": "historical_approved_flat"
+    },
+    {
+      "sample": "green_chat",
+      "status": "passed",
+      "input_size_px": [
+        829,
+        841
+      ],
+      "preview_size_px": [
+        2019,
+        2048
+      ],
+      "silhouette_area_mm2": 750.01270322,
+      "coverage_error_mm2": 0.0,
+      "region_overlap_mm2": 5.684341886080801e-13,
+      "master_sha256": "759f410bdd89771f58d0b90b362077ad1a11f11ed70e0a5664da55f4bccfbf4b",
+      "surface_checks": [
+        {
+          "region": 1,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        },
+        {
+          "region": 0,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        }
+      ],
+      "engine_report": {
+        "selected": "已确认平面设计 → Heritage / Potrace",
+        "candidates": [],
+        "fill_white": "auto",
+        "input_resolution": [
+          829,
+          841
+        ],
+        "design_approved": true,
+        "master_adjustment_mm2": 0.0,
+        "shared_topology_adjustment_mm2": 0.0,
+        "repaired_regions": [],
+        "point_contact_repairs": [],
+        "shared_overlap_mm2": 0.0,
+        "coverage_error_mm2": 0.0,
+        "geometry_source": "frozen_surface_meshes",
+        "contour_tolerance_mm": 0.008,
+        "preview_long_edge_px": 2048,
+        "widths": [
+          {
+            "color": 0,
+            "estimated_p10_width_mm": 2.459
+          },
+          {
+            "color": 1,
+            "estimated_p10_width_mm": 3.172
+          }
+        ],
+        "recommended_width_mm": 30.83,
+        "colors": 2,
+        "mesh_count": 6,
+        "all_meshes_watertight": true,
+        "all_meshes_positive_volume": true,
+        "master_sha256": "759f410bdd89771f58d0b90b362077ad1a11f11ed70e0a5664da55f4bccfbf4b"
+      },
+      "model": {
+        "zip_crc_passed": true,
+        "parts": [
+          {
+            "name": "Pot",
+            "triangles": 27576,
+            "volume_mm3": 3926.7117141,
+            "watertight": true
+          },
+          {
+            "name": "Soil",
+            "triangles": 18296,
+            "volume_mm3": 716.38162712,
+            "watertight": true
+          },
+          {
+            "name": "Stem",
+            "triangles": 2984,
+            "volume_mm3": 1210.73570944,
+            "watertight": true
+          },
+          {
+            "name": "Logo backing",
+            "triangles": 3514,
+            "volume_mm3": 2828.16623454,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 1",
+            "triangles": 1216,
+            "volume_mm3": 256.74026367,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 0",
+            "triangles": 1900,
+            "volume_mm3": 193.26735827,
+            "watertight": true
+          }
+        ],
+        "plate_sequences": [
+          "by object",
+          "by layer"
+        ],
+        "embedded_master_sha256": "759f410bdd89771f58d0b90b362077ad1a11f11ed70e0a5664da55f4bccfbf4b",
+        "filament_slots": 5,
+        "filament_variant_rows": 10,
+        "printer_model_in_preserved_template": "Bambu Lab P2S",
+        "nozzle_mm": [
+          "0.2"
+        ],
+        "line_width_mm": "0.2",
+        "layer_height_mm": "0.1",
+        "drying_device_vectors": "preserved; legacy per-filament grouping not verified"
+      },
+      "seconds": 3.385,
+      "fixture_kind": "historical_approved_flat"
+    },
+    {
+      "sample": "shared_colour_circle",
+      "status": "passed",
+      "input_size_px": [
+        320,
+        320
+      ],
+      "preview_size_px": [
+        2046,
+        2048
+      ],
+      "silhouette_area_mm2": 743.6798784,
+      "coverage_error_mm2": 0.0,
+      "region_overlap_mm2": 0.0,
+      "master_sha256": "ec8e4c7498d3f49b0fc93b72760e911b4b686eb6ba032bdca698d9a5bee529c3",
+      "surface_checks": [
+        {
+          "region": 0,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        },
+        {
+          "region": 3,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        },
+        {
+          "region": 2,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        },
+        {
+          "region": 1,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        }
+      ],
+      "engine_report": {
+        "selected": "已确认平面设计 → Heritage / Potrace",
+        "candidates": [],
+        "fill_white": "auto",
+        "input_resolution": [
+          320,
+          320
+        ],
+        "design_approved": true,
+        "master_adjustment_mm2": 2e-12,
+        "shared_topology_adjustment_mm2": 0.000326143998,
+        "repaired_regions": [
+          {
+            "region": 0,
+            "area_mm2": 1.9300509e-05
+          },
+          {
+            "region": 3,
+            "area_mm2": 0.000156259838
+          },
+          {
+            "region": 2,
+            "area_mm2": 1.636465e-05
+          },
+          {
+            "region": 1,
+            "area_mm2": 0.00013421901
+          }
+        ],
+        "point_contact_repairs": [
+          {
+            "to_region": 1,
+            "area_mm2": 0.00012318475,
+            "reason": "microscopic_point_contact",
+            "transfers": [
+              {
+                "from_region": 3,
+                "area_mm2": 0.00012318475
+              }
+            ]
+          }
+        ],
+        "shared_overlap_mm2": 0.0,
+        "coverage_error_mm2": 0.0,
+        "geometry_source": "frozen_surface_meshes",
+        "contour_tolerance_mm": 0.008,
+        "preview_long_edge_px": 2048,
+        "widths": [
+          {
+            "color": 0,
+            "estimated_p10_width_mm": 12.801
+          },
+          {
+            "color": 1,
+            "estimated_p10_width_mm": 1.28
+          },
+          {
+            "color": 2,
+            "estimated_p10_width_mm": 1.28
+          },
+          {
+            "color": 3,
+            "estimated_p10_width_mm": 1.28
+          }
+        ],
+        "recommended_width_mm": 30.83,
+        "colors": 4,
+        "mesh_count": 8,
+        "all_meshes_watertight": true,
+        "all_meshes_positive_volume": true,
+        "master_sha256": "ec8e4c7498d3f49b0fc93b72760e911b4b686eb6ba032bdca698d9a5bee529c3"
+      },
+      "model": {
+        "zip_crc_passed": true,
+        "parts": [
+          {
+            "name": "Pot",
+            "triangles": 27576,
+            "volume_mm3": 3926.7117141,
+            "watertight": true
+          },
+          {
+            "name": "Soil",
+            "triangles": 18296,
+            "volume_mm3": 716.38162712,
+            "watertight": true
+          },
+          {
+            "name": "Stem",
+            "triangles": 2984,
+            "volume_mm3": 1210.73570944,
+            "watertight": true
+          },
+          {
+            "name": "Logo backing",
+            "triangles": 3790,
+            "volume_mm3": 2797.49235518,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 0",
+            "triangles": 948,
+            "volume_mm3": 112.12385262,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 3",
+            "triangles": 948,
+            "volume_mm3": 112.58920474,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 2",
+            "triangles": 336,
+            "volume_mm3": 110.99672886,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 1",
+            "triangles": 432,
+            "volume_mm3": 110.49814082,
+            "watertight": true
+          }
+        ],
+        "plate_sequences": [
+          "by object",
+          "by layer"
+        ],
+        "embedded_master_sha256": "ec8e4c7498d3f49b0fc93b72760e911b4b686eb6ba032bdca698d9a5bee529c3",
+        "filament_slots": 7,
+        "filament_variant_rows": 14,
+        "printer_model_in_preserved_template": "Bambu Lab P2S",
+        "nozzle_mm": [
+          "0.2"
+        ],
+        "line_width_mm": "0.2",
+        "layer_height_mm": "0.1",
+        "drying_device_vectors": "preserved; legacy per-filament grouping not verified"
+      },
+      "seconds": 2.601,
+      "fixture_kind": "synthetic_generic_geometry"
+    },
+    {
+      "sample": "closed_and_open_space",
+      "status": "passed",
+      "input_size_px": [
+        512,
+        256
+      ],
+      "preview_size_px": [
+        2048,
+        913
+      ],
+      "silhouette_area_mm2": 243.56321301,
+      "coverage_error_mm2": 0.0,
+      "region_overlap_mm2": 5.684341886080802e-14,
+      "master_sha256": "375e3c7faeb0749c1b68a3a22755e654737f7efb0735266c7e637d3f56c6f1f9",
+      "surface_checks": [
+        {
+          "region": 1,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        },
+        {
+          "region": 0,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        }
+      ],
+      "engine_report": {
+        "selected": "已确认平面设计 → Heritage / Potrace",
+        "candidates": [],
+        "fill_white": "auto",
+        "input_resolution": [
+          512,
+          256
+        ],
+        "design_approved": true,
+        "master_adjustment_mm2": 0.0,
+        "shared_topology_adjustment_mm2": 0.0,
+        "repaired_regions": [],
+        "point_contact_repairs": [],
+        "shared_overlap_mm2": 0.0,
+        "coverage_error_mm2": 0.0,
+        "geometry_source": "frozen_surface_meshes",
+        "contour_tolerance_mm": 0.008,
+        "preview_long_edge_px": 2048,
+        "widths": [
+          {
+            "color": 0,
+            "estimated_p10_width_mm": 7.58
+          },
+          {
+            "color": 1,
+            "estimated_p10_width_mm": 2.871
+          }
+        ],
+        "recommended_width_mm": 30.83,
+        "colors": 2,
+        "mesh_count": 6,
+        "all_meshes_watertight": true,
+        "all_meshes_positive_volume": true,
+        "master_sha256": "375e3c7faeb0749c1b68a3a22755e654737f7efb0735266c7e637d3f56c6f1f9"
+      },
+      "model": {
+        "zip_crc_passed": true,
+        "parts": [
+          {
+            "name": "Pot",
+            "triangles": 27576,
+            "volume_mm3": 3926.7117141,
+            "watertight": true
+          },
+          {
+            "name": "Soil",
+            "triangles": 18296,
+            "volume_mm3": 716.38162712,
+            "watertight": true
+          },
+          {
+            "name": "Stem",
+            "triangles": 2984,
+            "volume_mm3": 1210.73570944,
+            "watertight": true
+          },
+          {
+            "name": "Logo backing",
+            "triangles": 3538,
+            "volume_mm3": 1085.08052181,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 1",
+            "triangles": 820,
+            "volume_mm3": 119.29211988,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 0",
+            "triangles": 316,
+            "volume_mm3": 26.84580793,
+            "watertight": true
+          }
+        ],
+        "plate_sequences": [
+          "by object",
+          "by layer"
+        ],
+        "embedded_master_sha256": "375e3c7faeb0749c1b68a3a22755e654737f7efb0735266c7e637d3f56c6f1f9",
+        "filament_slots": 5,
+        "filament_variant_rows": 10,
+        "printer_model_in_preserved_template": "Bambu Lab P2S",
+        "nozzle_mm": [
+          "0.2"
+        ],
+        "line_width_mm": "0.2",
+        "layer_height_mm": "0.1",
+        "drying_device_vectors": "preserved; legacy per-filament grouping not verified"
+      },
+      "seconds": 1.814,
+      "fixture_kind": "synthetic_generic_geometry"
+    },
+    {
+      "sample": "border_contact",
+      "status": "passed",
+      "input_size_px": [
+        512,
+        384
+      ],
+      "preview_size_px": [
+        2048,
+        1537
+      ],
+      "silhouette_area_mm2": 606.18642212,
+      "coverage_error_mm2": 0.0,
+      "region_overlap_mm2": 0.0,
+      "master_sha256": "f5412218804613395d3fcd04f6ddf293252e9885c3af8002f302c134dc147e96",
+      "surface_checks": [
+        {
+          "region": 1,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        }
+      ],
+      "engine_report": {
+        "selected": "已确认平面设计 → Heritage / Potrace",
+        "candidates": [],
+        "fill_white": "auto",
+        "input_resolution": [
+          512,
+          384
+        ],
+        "design_approved": true,
+        "master_adjustment_mm2": 0.0,
+        "shared_topology_adjustment_mm2": 0.0,
+        "repaired_regions": [],
+        "point_contact_repairs": [],
+        "shared_overlap_mm2": 0.0,
+        "coverage_error_mm2": 0.0,
+        "geometry_source": "frozen_surface_meshes",
+        "contour_tolerance_mm": 0.008,
+        "preview_long_edge_px": 2048,
+        "widths": [
+          {
+            "color": 0,
+            "estimated_p10_width_mm": null
+          },
+          {
+            "color": 1,
+            "estimated_p10_width_mm": 48.396
+          }
+        ],
+        "recommended_width_mm": 30.83,
+        "colors": 2,
+        "mesh_count": 5,
+        "all_meshes_watertight": true,
+        "all_meshes_positive_volume": true,
+        "master_sha256": "f5412218804613395d3fcd04f6ddf293252e9885c3af8002f302c134dc147e96"
+      },
+      "model": {
+        "zip_crc_passed": true,
+        "parts": [
+          {
+            "name": "Pot",
+            "triangles": 27576,
+            "volume_mm3": 3926.7117141,
+            "watertight": true
+          },
+          {
+            "name": "Soil",
+            "triangles": 18296,
+            "volume_mm3": 716.38162712,
+            "watertight": true
+          },
+          {
+            "name": "Stem",
+            "triangles": 2984,
+            "volume_mm3": 1210.73570944,
+            "watertight": true
+          },
+          {
+            "name": "Logo backing",
+            "triangles": 148,
+            "volume_mm3": 2302.49197609,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 1",
+            "triangles": 40,
+            "volume_mm3": 363.71185327,
+            "watertight": true
+          }
+        ],
+        "plate_sequences": [
+          "by object",
+          "by layer"
+        ],
+        "embedded_master_sha256": "f5412218804613395d3fcd04f6ddf293252e9885c3af8002f302c134dc147e96",
+        "filament_slots": 5,
+        "filament_variant_rows": 10,
+        "printer_model_in_preserved_template": "Bambu Lab P2S",
+        "nozzle_mm": [
+          "0.2"
+        ],
+        "line_width_mm": "0.2",
+        "layer_height_mm": "0.1",
+        "drying_device_vectors": "preserved; legacy per-filament grouping not verified"
+      },
+      "seconds": 2.008,
+      "fixture_kind": "synthetic_generic_geometry"
+    },
+    {
+      "sample": "letter_like_strokes",
+      "status": "passed",
+      "input_size_px": [
+        512,
+        220
+      ],
+      "preview_size_px": [
+        2048,
+        868
+      ],
+      "silhouette_area_mm2": 152.77234696,
+      "coverage_error_mm2": 0.0,
+      "region_overlap_mm2": 0.0,
+      "master_sha256": "2be4844aab0100746da092c703edfa362d13ade931c63e6a2e397ea15f67a0a9",
+      "surface_checks": [
+        {
+          "region": 0,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        },
+        {
+          "region": 1,
+          "mesh_master_difference_mm2": 0.0,
+          "mesh_master_hausdorff_mm": 0.0,
+          "mesh_serialized_svg_difference_mm2": 0.0,
+          "mesh_serialized_svg_hausdorff_mm": 0.0
+        }
+      ],
+      "engine_report": {
+        "selected": "已确认平面设计 → Heritage / Potrace",
+        "candidates": [],
+        "fill_white": "auto",
+        "input_resolution": [
+          512,
+          220
+        ],
+        "design_approved": true,
+        "master_adjustment_mm2": 0.0,
+        "shared_topology_adjustment_mm2": 0.0,
+        "repaired_regions": [],
+        "point_contact_repairs": [],
+        "shared_overlap_mm2": 0.0,
+        "coverage_error_mm2": 0.0,
+        "geometry_source": "frozen_surface_meshes",
+        "contour_tolerance_mm": 0.008,
+        "preview_long_edge_px": 2048,
+        "widths": [
+          {
+            "color": 0,
+            "estimated_p10_width_mm": 7.213
+          },
+          {
+            "color": 1,
+            "estimated_p10_width_mm": 0.707
+          }
+        ],
+        "recommended_width_mm": 30.83,
+        "colors": 2,
+        "mesh_count": 6,
+        "all_meshes_watertight": true,
+        "all_meshes_positive_volume": true,
+        "master_sha256": "2be4844aab0100746da092c703edfa362d13ade931c63e6a2e397ea15f67a0a9"
+      },
+      "model": {
+        "zip_crc_passed": true,
+        "parts": [
+          {
+            "name": "Pot",
+            "triangles": 27576,
+            "volume_mm3": 3926.7117141,
+            "watertight": true
+          },
+          {
+            "name": "Soil",
+            "triangles": 18296,
+            "volume_mm3": 716.38162712,
+            "watertight": true
+          },
+          {
+            "name": "Stem",
+            "triangles": 2984,
+            "volume_mm3": 1210.73570944,
+            "watertight": true
+          },
+          {
+            "name": "Logo backing",
+            "triangles": 2650,
+            "volume_mm3": 817.4510811,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 0",
+            "triangles": 28,
+            "volume_mm3": 48.78347587,
+            "watertight": true
+          },
+          {
+            "name": "Logo color 1",
+            "triangles": 332,
+            "volume_mm3": 42.87993231,
+            "watertight": true
+          }
+        ],
+        "plate_sequences": [
+          "by object",
+          "by layer"
+        ],
+        "embedded_master_sha256": "2be4844aab0100746da092c703edfa362d13ade931c63e6a2e397ea15f67a0a9",
+        "filament_slots": 5,
+        "filament_variant_rows": 10,
+        "printer_model_in_preserved_template": "Bambu Lab P2S",
+        "nozzle_mm": [
+          "0.2"
+        ],
+        "line_width_mm": "0.2",
+        "layer_height_mm": "0.1",
+        "drying_device_vectors": "preserved; legacy per-filament grouping not verified"
+      },
+      "seconds": 1.782,
+      "fixture_kind": "synthetic_generic_geometry"
+    }
+  ],
+  "production_assets_unchanged": true,
+  "passed": 6,
+  "failed": 0
+}

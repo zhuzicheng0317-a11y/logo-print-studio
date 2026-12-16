@@ -1,0 +1,1 @@
+独立网站测试版。Windows 需安装 Python、Cairo 运行库（CairoSVG 所需）及与 Python 位数一致的 Potrace DLL，设置环境变量 POTRACE_LIBRARY 为 DLL 完整路径，再运行 start.bat。未附带 Windows DLL，未在 Windows 实机验证。新版二维识别不限制打印颜色，旧3MF模块独立保留，不保证与新版SVG一致。Linux 实测 HTTP 及蓝色火焰识别成功。无付费API。历史源码保留在 legacy；共享贝塞尔拓扑未启用。

@@ -1,0 +1,14 @@
+[
+  {
+    "file": "heart_flat.png",
+    "source": "previously approved flat output supplied by user",
+    "source_filename": "flat(5).png",
+    "sha256": "0c52d6ba5d84d045a6c9dad1e292142cc610f50a613eff69ffdbb3a16df161d3"
+  },
+  {
+    "file": "green_flat.png",
+    "source": "previously approved flat output supplied by user",
+    "source_filename": "flat(4).png",
+    "sha256": "4d3cdabd055358be585208c5778b7148ae39ae66f6a60e8dd14ec8e735695969"
+  }
+]

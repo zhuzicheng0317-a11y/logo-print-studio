@@ -1,0 +1,14 @@
+# Replace this domain and configure DNS/TLS on your own company server.
+# Run Python with STUDIO_PUBLIC_ORIGIN=https://logo.example.com and
+# an independent STUDIO_TOKEN (at least 16 characters).
+logo.example.com {
+    request_body {
+        max_size 20MB
+    }
+    reverse_proxy 127.0.0.1:8765 {
+        transport http {
+            response_header_timeout 210s
+        }
+    }
+    # Do not enable request body/header logging for API key or image data.
+}

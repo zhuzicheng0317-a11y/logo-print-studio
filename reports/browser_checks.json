@@ -1,0 +1,70 @@
+{
+  "status": "pass",
+  "scope": "real local recognition/3MF; mocked AI UI contract; no paid API call",
+  "fixture": "heart_flat.png",
+  "checks": [
+    {
+      "check": "initial_no_key_and_no_automatic_api_request",
+      "status": "pass"
+    },
+    {
+      "check": "real_local_recognition_without_api_key",
+      "status": "pass"
+    },
+    {
+      "check": "key_show_and_hide",
+      "status": "pass"
+    },
+    {
+      "check": "real_3mf_download_uses_master_only_and_omits_api_key",
+      "status": "pass"
+    },
+    {
+      "check": "assembly_and_plate_view_switches",
+      "status": "pass"
+    },
+    {
+      "check": "clear_key_preserves_local_results",
+      "status": "pass"
+    },
+    {
+      "check": "parameter_change_invalidates_master_and_downloads",
+      "status": "pass"
+    },
+    {
+      "check": "mock_connection_check_carries_request_key",
+      "status": "pass"
+    },
+    {
+      "check": "mock_ai_design_requires_confirmation_and_source_switch_is_explicit",
+      "status": "pass"
+    },
+    {
+      "check": "tabs_have_separate_keys_and_sessions_without_browser_storage",
+      "status": "pass"
+    },
+    {
+      "check": "refresh_drops_key_and_previous_downloads",
+      "status": "pass"
+    },
+    {
+      "check": "mobile_390px_without_horizontal_overflow",
+      "status": "pass"
+    },
+    {
+      "check": "no_browser_javascript_errors",
+      "status": "pass"
+    }
+  ],
+  "passed": 13,
+  "browser_errors": [],
+  "ai_routes_mocked": [
+    "/ai/check",
+    "/ai/redesign"
+  ],
+  "real_api_generation_tested": false,
+  "screenshots": [
+    "ui-preview.png",
+    "ui-mobile.png"
+  ]
+}

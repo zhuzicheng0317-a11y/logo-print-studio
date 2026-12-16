@@ -28,6 +28,8 @@ const state = {
   model: null,
   busy: false,
   tokenRequired: false,
+  configReady: false,
+  blenderReady: false,
   keyChecked: false,
 };
 
@@ -50,7 +52,7 @@ function canUseSource() {
 }
 
 function hasAccessToken() {
-  return !state.tokenRequired || !!$('token').value.trim();
+  return state.configReady && (!state.tokenRequired || !!$('token').value.trim());
 }
 
 function updateControls() {
@@ -64,7 +66,7 @@ function updateControls() {
   $('showKey').disabled = !$('apiKey').value;
   $('redesign').disabled = state.busy || !keyAvailable || !state.originalImage || !access;
   $('recognize').disabled = state.busy || !canUseSource() || !access;
-  $('go').disabled = state.busy || !canUseSource() || !access;
+  $('go').disabled = state.busy || !canUseSource() || !access || !state.blenderReady;
   $('search9').disabled = state.busy || !access;
   $('approved').disabled = state.busy || !state.designImage || state.source !== 'design';
   $('toggleSource').disabled = state.busy || !state.designImage;
@@ -86,15 +88,15 @@ function updateSource() {
   $('toggleSource').textContent = isDesign ? '改用原图识别' : '使用此 AI 设计';
   if (!state.originalImage) {
     $('sourceBadge').textContent = '等待上传';
-    $('sourceHint').textContent = '上传后可直接本地识别，也可先用 GPT Image 生成平面设计。';
+    $('sourceHint').textContent = '上传后可直接云端识别，也可先用 GPT Image 生成平面设计。';
   } else if (isDesign) {
     $('sourceBadge').textContent = $('approved').checked ? '使用已确认设计' : 'AI 设计待确认';
     $('sourceHint').textContent = $('approved').checked
       ? '将用这张已确认的平面设计建立矢量母版，再生成 3MF。'
-      : '请检查文字、外形与关键色块。确认设计后才会进入本地识别和建模。';
+      : '请检查文字、外形与关键色块。确认设计后才会进入云端识别和建模。';
   } else {
     $('sourceBadge').textContent = '使用原图';
-    $('sourceHint').textContent = '将直接用原图进行本地识别，无需调用图像 API。';
+    $('sourceHint').textContent = '将直接用原图进行云端识别，无需调用图像 API。';
   }
   updateControls();
 }
@@ -115,7 +117,7 @@ function resetViewer() {
   const heading = document.createElement('strong');
   heading.textContent = '模型将在这里显示';
   const hint = document.createElement('span');
-  hint.textContent = '点击「生成 3MF 模型」查看本次结果。';
+  hint.textContent = '点击「Blender 建模 · 生成 3MF」查看本次结果。';
   $('viewerEmpty').append(heading, hint);
   $('modelMeta').textContent = '拖动旋转 · 装配和双盘视图为位置示意';
 }
@@ -175,7 +177,7 @@ async function runTask(message, action) {
   catch (error) {
     if (error.code === 'master_expired') {
       invalidateGeometry();
-      setStatus('矢量母版已过期，请点击「本地识别」重新建立，再生成 3MF。', 'error');
+      setStatus('矢量母版已过期，请点击「云端识别」重新建立，再生成 3MF。', 'error');
     } else setStatus(error.message || '操作未完成，请检查输入后重试。', 'error');
   }
   finally { state.busy = false; updateControls(); }
@@ -231,7 +233,7 @@ async function buildMaster() {
   const revision = state.revision;
   const result = await apiFetch('/recognize', recognitionInput());
   if (revision !== state.revision) throw new Error('图片或参数已变化，请重新识别。');
-  if (!result.master_id || !result.svg || !result.preview) throw new Error('工作站未生成完整矢量母版，请重试本地识别。');
+  if (!result.master_id || !result.svg || !result.preview) throw new Error('工作站未生成完整矢量母版，请重试云端识别。');
   state.master = {id: result.master_id, svg: result.svg, preview: result.preview, report: result.report, revision};
   setImage('flat', result.preview);
   $('masterBadge').hidden = false;
@@ -296,7 +298,7 @@ $('upload').addEventListener('change', () => {
     $('originalMeta').textContent = `${dimensions.width} × ${dimensions.height} 像素`;
     $('fileInfo').textContent = `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB`;
     updateSource();
-    setStatus('图片已载入。可直接本地识别，也可填写自己的 API Key 生成平面设计。');
+    setStatus('图片已载入。可直接云端识别，也可填写自己的 API Key 生成平面设计。');
   });
 });
 
@@ -378,7 +380,7 @@ $('redesign').addEventListener('click', () => runTask('GPT Image 正在重建平
   setImage('design', result.image);
   $('designMeta').textContent = `${result.model || $('model').value} · ${dimensions.width} × ${dimensions.height} 像素`;
   updateSource();
-  setStatus('平面设计已生成。请检查文字、外形和颜色，勾选确认后进行本地识别。');
+  setStatus('平面设计已生成。请检查文字、外形和颜色，勾选确认后进行云端识别。');
 }));
 
 $('approved').addEventListener('change', () => {
@@ -423,6 +425,7 @@ $('go').addEventListener('click', () => runTask('正在准备矢量母版…', a
   setStatus('正在使用已确认的矢量母版生成 3MF…', 'running');
   const result = await apiFetch('/generate', {master_id: master.id, layers});
   if (master !== state.master || master.revision !== state.revision) throw new Error('矢量母版已变化，请重新生成模型。');
+  if (result.report?.blender?.all_manifold !== true) throw new Error('Blender 未通过网格检查，已阻止下载。');
   if (!result.file || !Array.isArray(result.meshes)) throw new Error('工作站未返回完整的 3MF，请重试生成模型。');
   state.model = result;
   $('viewerEmpty').hidden = true;
@@ -432,7 +435,7 @@ $('go').addEventListener('click', () => runTask('正在准备矢量母版…', a
   const size = Number.isFinite(width) && Number.isFinite(height) ? `${width.toFixed(2)} × ${height.toFixed(2)} mm` : '模型已生成';
   $('modelMeta').textContent = `${size} · 色层 ${(layers * .1).toFixed(1)} mm · 拖动旋转`;
   setReport({...master.report, ...result.report});
-  setStatus('3MF 已生成，可下载。请在切片软件中核对模型细节和颜色。');
+  setStatus('Blender 网格检查通过，3MF 已生成，可下载。请在切片软件中核对模型细节和颜色。');
   if (state.projectId) {
     window.dispatchEvent(new CustomEvent('logo-exported',{detail:{
       projectId:state.projectId,
@@ -486,13 +489,23 @@ async function loadConfig() {
       if (config.models.some(model => model.id === config.default_model)) $('model').value = config.default_model;
     }
     state.tokenRequired = !!config.token_required;
+    state.configReady = true;
+    state.blenderReady = config.blender_available === true && config.blender_required === true;
+    $('backendStatus').textContent = state.blenderReady ? '云端 Blender 服务已连接' : 'Blender 服务未就绪，暂不可导出 3MF。';
+    $('accessSettings').hidden = !state.tokenRequired;
+    if (!state.blenderReady) setStatus('Blender 服务未就绪，暂不可导出 3MF。', 'error');
     if (state.tokenRequired) {
       $('accessSettings').open = true;
       $('accessSettings').closest('.advanced').open = true;
       setStatus('此工作站已开启访问令牌，请先在高级设置中填写管理员提供的令牌。');
     }
   } catch (_) {
-    setStatus('暂时无法读取工作站配置。请确认本地程序已启动，再刷新页面。', 'error');
+    state.configReady = false;
+    state.blenderReady = false;
+    $('backendStatus').textContent = '云端建模服务尚未接通；管理员需完成服务器部署。';
+    $('accessSettings').hidden = true;
+    if (location.hostname.endsWith('.chatgpt.site')) $('manualFallback').hidden = false;
+    setStatus('云端建模服务尚未接通，AI 和 3MF 功能暂不可用。', 'error');
   }
   updateControls();
 }
@@ -503,7 +516,7 @@ export const applicationReady = loadConfig();
 export async function importProject(input) {
   await applicationReady;
   const p=validateProject(input);
-  if (state.busy) throw new Error('本机正在工作，请稍后导入。');
+  if (state.busy) throw new Error('云端任务正在运行，请稍后导入。');
   state.busy=true; updateControls();
   try {
     const dimensions=await imageDimensions(p.image);
@@ -529,7 +542,7 @@ export async function importProject(input) {
     $('forceFill').checked=s.fill_white==='force';
     $('fillWhite').value=s.fill_white==='off'?'off':'auto';
     updateSource();
-    setStatus('制作单已载入。请核对设置。需要 AI 扁平化时填写自己的 Key；也可以直接本地生成 3MF。');
+    setStatus('制作单已载入。请核对设置。需要 AI 扁平化时填写自己的 Key；也可以直接云端生成 3MF。');
   } finally {state.busy=false;updateControls();}
 }
 $('projectFile').addEventListener('change',async()=>{

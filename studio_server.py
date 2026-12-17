@@ -52,7 +52,7 @@ class StudioServer(ThreadingHTTPServer):
         self.token = token
         self.public_origin = public_origin.rstrip("/")
         self.image_client_factory = image_client_factory
-        self.masters = MasterStore()
+        self.masters = MasterStore(capacity=int(os.getenv("STUDIO_MASTER_CAPACITY", "16")))
         self.require_blender = os.getenv("STUDIO_BLENDER_REQUIRED", "1") != "0"
         self._active = set()
         self._active_lock = threading.RLock()
@@ -83,7 +83,7 @@ class StudioServer(ThreadingHTTPServer):
         with self._active_lock:
             if key in self._active:
                 raise RequestError("本页面已有同类任务正在执行，请等待结果。", 409, "task_in_progress")
-            if len(self._active) >= 4:
+            if len(self._active) >= int(os.getenv("STUDIO_MAX_TASKS", "4")):
                 raise RequestError("工作站正在处理其他任务，请稍后重试。", 503, "studio_busy")
             self._active.add(key)
         try:
@@ -145,7 +145,9 @@ class Handler(BaseHTTPRequestHandler):
                             "api_key_storage": "request_only", "master_ttl_seconds": self.server.masters.ttl})
             elif self.path == "/health":
                 from blender_interface import blender_available
-                self._send({"status": "ok", "version": VERSION, "blender_available": blender_available(), "blender_required": self.server.require_blender})
+                available = blender_available()
+                ready = available or not self.server.require_blender
+                self._send({"status": "ok" if ready else "unavailable", "version": VERSION, "blender_available": available, "blender_required": self.server.require_blender}, 200 if ready else 503)
             elif self.path in STATIC_FILES:
                 path, mime = STATIC_FILES[self.path]
                 self._send((ROOT / path).read_bytes(), content_type=mime)
@@ -249,12 +251,13 @@ def create_server(host="127.0.0.1", port=8765, **options):
 
 def main():
     parser = argparse.ArgumentParser(description="Logo Print Studio — own-key image API and local 3MF")
-    parser.add_argument("--host", default=os.getenv("STUDIO_HOST", "127.0.0.1"))
-    parser.add_argument("--port", type=int, default=int(os.getenv("STUDIO_PORT", "8765")))
+    render = os.getenv("RENDER") == "true"
+    parser.add_argument("--host", default=os.getenv("STUDIO_HOST", "0.0.0.0" if render else "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.getenv("STUDIO_PORT", os.getenv("PORT", "10000") if render else "8765")))
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     server = create_server(args.host, args.port, token=os.getenv("STUDIO_TOKEN", ""),
-                           public_origin=os.getenv("STUDIO_PUBLIC_ORIGIN", ""))
+                           public_origin=os.getenv("STUDIO_PUBLIC_ORIGIN") or (os.getenv("RENDER_EXTERNAL_URL", "") if render else ""))
     url = server.public_origin or f"http://127.0.0.1:{server.server_address[1]}"
     print(f"Logo Print Studio {VERSION}: {url}/", flush=True)
     print("OpenAI Key: provided per request by each colleague; never loaded from environment.", flush=True)

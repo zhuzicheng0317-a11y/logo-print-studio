@@ -1,5 +1,5 @@
 // Fixed destinations, authenticated visitor isolation and no persisted credentials.
-const API_POST = new Set(['/ai/check','/ai/redesign','/recognize','/generate','/search']);
+const API_POST = new Set(['/ai/check','/ai/redesign','/recognize','/generate']);
 const API_GET = new Set(['/api/config','/health']);
 const MAX_REQUEST = 20_000_000;
 const SEC = {'Cache-Control':'no-store','Pragma':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
@@ -17,6 +17,24 @@ async function scopedSession(user, session) {
   const hex=[...digest].map(x=>x.toString(16).padStart(2,'0')).join('');
   return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
 }
+// Attest only images returned by the actual AI route, scoped to this visitor and page.
+const encoder = new TextEncoder();
+const toHex = bytes => [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function proofInput(scope,kind,value) {
+  const digest=toHex(await crypto.subtle.digest('SHA-256',encoder.encode(value)));
+  return encoder.encode(JSON.stringify(['logo-gpt-only-v1',scope,kind,digest]));
+}
+async function proofKey(env) {
+  return crypto.subtle.importKey('raw',encoder.encode(env.BLENDER_GATEWAY_TOKEN),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+}
+async function signProof(env,scope,kind,value) {
+  return toHex(await crypto.subtle.sign('HMAC',await proofKey(env),await proofInput(scope,kind,value)));
+}
+async function verifyProof(env,scope,kind,value,proof) {
+  if (typeof value!=='string'||!value||typeof proof!=='string'||!/^[a-f0-9]{64}$/.test(proof)) return false;
+  const bytes=Uint8Array.from(proof.match(/../g),x=>parseInt(x,16));
+  return crypto.subtle.verify('HMAC',await proofKey(env),bytes,await proofInput(scope,kind,value));
+}
 export function createGateway(assets, upstreamFetch=fetch) {
   return {async fetch(req,env={}) {
     const url=new URL(req.url), path=url.pathname, method=req.method, user=req.headers.get('oai-authenticated-user-id');
@@ -31,7 +49,7 @@ export function createGateway(assets, upstreamFetch=fetch) {
     if (!origin) return json(503,{error:'云端 Blender 后端尚未接通。',code:'backend_unconfigured'});
     if (origin===url.origin) return json(503,{error:'后端配置无效。'});
     const headers=new Headers({'Authorization':'Bearer '+env.BLENDER_GATEWAY_TOKEN,'Accept':'application/json'});
-    let body;
+    let body, scope;
     if (method==='POST') {
       if (req.headers.get('Origin')!==url.origin || req.headers.get('Sec-Fetch-Site')==='cross-site') return json(403,{error:'跨站请求已拒绝。'});
       if (!/^application\/json(?:;|$)/i.test(req.headers.get('Content-Type')||'')) return json(415,{error:'只接受 JSON 请求。'});
@@ -43,7 +61,26 @@ export function createGateway(assets, upstreamFetch=fetch) {
       body=await req.arrayBuffer();
       if (!body.byteLength || body.byteLength>MAX_REQUEST) return json(413,{error:'文件过大或为空。'});
       headers.set('Origin',origin);headers.set('Content-Type','application/json');
-      headers.set('X-Studio-Session',await scopedSession(user,session));
+      scope=await scopedSession(user,session);
+      headers.set('X-Studio-Session',scope);
+      // Reject legacy/original-image paths, including calls made outside the UI.
+      if (path==='/recognize'||path==='/generate') {
+        let payload;
+        try {payload=JSON.parse(new TextDecoder().decode(body));} catch {return json(400,{error:'请求格式无效。'});}
+        if (!payload||typeof payload!=='object'||Array.isArray(payload)) return json(400,{error:'请求格式无效。'});
+        if (path==='/recognize') {
+          if (payload.design_approved!==true||payload.asset_id||
+              !await verifyProof(env,scope,'design',payload.image,payload.design_proof))
+            return json(400,{error:'请先用 GPT Image 生成并确认平面设计。',code:'gpt_design_required'});
+          delete payload.design_proof;
+          delete payload.asset_id;
+        } else {
+          if (!await verifyProof(env,scope,'master',payload.master_id,payload.master_proof))
+            return json(400,{error:'请先使用本次 GPT 设计建立建模几何。',code:'gpt_master_required'});
+          delete payload.master_proof;
+        }
+        body=JSON.stringify(payload);
+      }
       if (incomingKey) headers.set('X-OpenAI-Key',incomingKey);
     }
     try {
@@ -54,7 +91,19 @@ export function createGateway(assets, upstreamFetch=fetch) {
         const config=await res.json();
         if(config.version!=='11.0-online'||config.blender_required!==true) return json(503,{error:'云端版本或 Blender 配置不匹配。'});
         // Gateway owns the real service token; colleagues need only their own image key.
-        return json(200,{...config,token_required:false,mode:'chatgpt-team'});
+        return json(200,{...config,token_required:false,mode:'chatgpt-team',design_mode:'gpt-image-only'});
+      }
+      if(path==='/ai/redesign'&&res.ok) {
+        const result=await res.json();
+        if (typeof result.image!=='string'||!result.image.startsWith('data:image/png;base64,')||result.image.length>MAX_REQUEST-4096)
+          return json(502,{error:'生图服务未返回可用于建模的图片。'});
+        return json(200,{...result,design_proof:await signProof(env,scope,'design',result.image)});
+      }
+      if(path==='/recognize'&&res.ok) {
+        const result=await res.json();
+        if (typeof result.master_id!=='string'||!result.master_id)
+          return json(502,{error:'云端服务未返回完整建模几何。'});
+        return json(200,{...result,master_proof:await signProof(env,scope,'master',result.master_id)});
       }
       return new Response(res.body,{status:res.status,headers:{...SEC,'Content-Type':'application/json; charset=utf-8'}});
     } catch {return json(502,{error:'无法连接云端建模服务，请联系管理员。',code:'backend_unavailable'});}

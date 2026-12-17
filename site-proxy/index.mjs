@@ -21,11 +21,12 @@ export function createGateway(assets, upstreamFetch=fetch) {
   return {async fetch(req,env={}) {
     const url=new URL(req.url), path=url.pathname, method=req.method, user=req.headers.get('oai-authenticated-user-id');
     if (!user) return json(401,{error:'请使用获授权的 ChatGPT 账号登录。'});
-    if (url.search) return json(400,{error:'请求参数无效。'});
     if (method==='GET' && Object.hasOwn(assets,path)) {
       const asset=assets[path];return new Response(asset.body,{headers:{...SEC,'Content-Type':asset.type}});
     }
     if (!(method==='GET'&&API_GET.has(path)) && !(method==='POST'&&API_POST.has(path))) return json(404,{error:'未知接口。'});
+    // Platform login/tracking parameters on GET are harmless; never forward them upstream.
+    if (method==='POST' && url.search) return json(400,{error:'请求参数无效。'});
     const origin=target(env);
     if (!origin) return json(503,{error:'云端 Blender 后端尚未接通。',code:'backend_unconfigured'});
     if (origin===url.origin) return json(503,{error:'后端配置无效。'});

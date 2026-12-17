@@ -17,3 +17,18 @@ const first=calls.at(-1);assert.equal(first.url,env.BLENDER_ORIGIN+'/ai/check');
 await gateway.fetch(req('/generate','POST',{},'visitor-B'),env);
 assert.equal(calls.at(-1).options.headers.get('X-OpenAI-Key'),null);assert.notEqual(calls.at(-1).options.headers.get('X-Studio-Session'),first.options.headers.get('X-Studio-Session'));assert.equal((await gateway.fetch(req('/other'),env)).status,404);
 console.log('PASS: unconfigured, auth, config, origin, API key scope, visitor isolation, endpoint allowlist');
+const before = calls.length;
+assert.equal((await gateway.fetch(req('/?sites_gate_view_id=test&source=chatgpt'),env)).status,200);
+assert.equal(calls.length,before);
+assert.equal((await gateway.fetch(new Request(site+'/?sites_gate_view_id=test'),env)).status,401);
+assert.equal((await gateway.fetch(req('/api/config?utm_source=chatgpt'),env)).status,200);
+assert.equal(calls.at(-1).url,env.BLENDER_ORIGIN+'/api/config');
+assert.equal((await gateway.fetch(req('/generate?x=1','POST'),env)).status,400);
+assert.equal((await gateway.fetch(req('/other?x=1'),env)).status,404);
+const compiled = (await import('./index.mjs')).default;
+for(const path of ['/', '/?sites_gate_view_id=test','/static/styles.css?source=test','/static/app.js?v=11']){
+ const response=await compiled.fetch(req(path),env);
+ console.log(path,response.status,response.headers.get('content-type'));
+ assert.equal(response.status,200);
+}
+console.log('PASS: login query, auth with query, fixed upstream URL, POST query rejection, unknown route, compiled assets');

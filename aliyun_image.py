@@ -1,7 +1,10 @@
 """Request-scoped Alibaba Model Studio image-to-image adapter."""
 import base64
 import re
-import httpx
+import json
+import ssl
+from urllib.request import Request, build_opener, ProxyHandler, HTTPSHandler, HTTPRedirectHandler
+from urllib.error import HTTPError, URLError
 from ai_image import ImageServiceError, _validate_key
 from image_input import decode_image, encode_png
 
@@ -23,39 +26,62 @@ def _settings(d):
     host = f'{workspace}.{region}.maas.aliyuncs.com' if workspace else REGIONS[region]
     return model, 'https://' + host
 
+def _status(status):
+    if status in (401, 403):
+        raise ImageServiceError('阿里云认证失败或无权限，请检查 Key、地域和业务空间。', status, 'aliyun_auth')
+    if status == 429:
+        raise ImageServiceError('阿里云请求受限，请检查额度或稍后重试。', 429, 'aliyun_rate_limit')
+    if status in (400, 404, 422):
+        raise ImageServiceError('阿里云拒绝请求（HTTP %d），请检查模型开通情况、地域、业务空间及图片要求。' % status, 400, 'aliyun_request')
+    if status != 200:
+        raise ImageServiceError('阿里云服务响应异常（HTTP %d），未自动重试。' % status, 502, 'aliyun_upstream')
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
 def _request(method, url, key, payload=None, transport=None):
     headers = {'Authorization': 'Bearer ' + _validate_key(key), 'Accept': 'application/json'}
     try:
-        with httpx.Client(timeout=httpx.Timeout(240 if payload is not None else 30, connect=15),
-                          follow_redirects=False, trust_env=False, transport=transport) as client:
-            with client.stream(method, url, headers=headers, **({'json': payload} if payload is not None else {})) as response:
-                status = response.status_code
-                if status in (401, 403):
-                    raise ImageServiceError('阿里云认证失败或无权限，请检查 Key、地域和业务空间。', status, 'aliyun_auth')
-                if status == 429:
-                    raise ImageServiceError('阿里云请求受限，请检查额度或稍后重试。', 429, 'aliyun_rate_limit')
-                if status in (400, 404, 422):
-                    raise ImageServiceError('阿里云拒绝请求（HTTP %d），请检查模型开通情况、地域、业务空间及图片要求。' % status, 400, 'aliyun_request')
-                if status != 200:
-                    raise ImageServiceError('阿里云服务响应异常（HTTP %d），未自动重试。' % status, 502, 'aliyun_upstream')
-                # Key check uses the model catalogue, not a paid generation call.
+        if transport is not None:
+            # Offline contract test seam. Live traffic uses the standard HTTPS library.
+            import httpx
+            with httpx.Client(transport=transport, follow_redirects=False, trust_env=False) as client:
+                with client.stream(method,url,headers=headers,**({'json':payload} if payload is not None else {})) as response:
+                    _status(response.status_code)
+                    if payload is None:
+                        return {}
+                    body = bytearray()
+                    for chunk in response.iter_bytes():
+                        body.extend(chunk)
+                        if len(body) > 20_000_000:
+                            raise ImageServiceError('阿里云图像响应超过大小限制。',502,'aliyun_image_invalid')
+                    return json.loads(body)
+        if payload is not None:
+            headers['Content-Type'] = 'application/json'
+        request = Request(url,headers=headers,data=json.dumps(payload,ensure_ascii=False).encode() if payload is not None else None,method=method)
+        opener = build_opener(ProxyHandler({}), HTTPSHandler(context=ssl.create_default_context()), _NoRedirect())
+        try:
+            with opener.open(request,timeout=240 if payload is not None else 30) as response:
+                _status(response.status)
                 if payload is None:
                     return {}
-                body = bytearray()
-                for chunk in response.iter_bytes():
-                    body.extend(chunk)
-                    if len(body) > 20_000_000:
-                        raise ImageServiceError('阿里云图像响应超过大小限制。', 502, 'aliyun_image_invalid')
-                import json
+                body = response.read(20_000_001)
+                if len(body) > 20_000_000:
+                    raise ImageServiceError('阿里云图像响应超过大小限制。',502,'aliyun_image_invalid')
                 return json.loads(body)
+        except HTTPError as exc:
+            status = exc.code
+            exc.close()
+            _status(status)
     except ImageServiceError:
         raise
-    except httpx.TimeoutException:
-        raise ImageServiceError('阿里云请求超时，请检查本次任务状态后再决定是否重试。', 502, 'aliyun_timeout') from None
-    except httpx.HTTPError:
-        raise ImageServiceError('云端无法连接阿里云 HTTPS 服务，请确认地域及稍后重试。', 502, 'aliyun_network') from None
+    except (TimeoutError, URLError, OSError):
+        raise ImageServiceError('云端无法连接阿里云 HTTPS 服务或请求超时，请先检查本次任务状态。', 502, 'aliyun_network') from None
     except (ValueError, TypeError):
         raise ImageServiceError('阿里云返回格式无效。', 502, 'aliyun_response') from None
+    except Exception:
+        raise ImageServiceError('阿里云接口暂不可用，未自动重试。',502,'aliyun_upstream') from None
 
 def check_connection(d, *, api_key, transport=None):
     model, origin = _settings(d)

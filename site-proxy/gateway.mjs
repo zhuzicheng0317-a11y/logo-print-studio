@@ -1,5 +1,5 @@
-// Fixed destinations, authenticated visitor isolation and no persisted credentials.
-const API_POST = new Set(['/ai/check','/ai/redesign','/recognize','/generate']);
+// Fixed destinations, visitor/session isolation and no persisted credentials.
+const API_POST = new Set(['/ai/check','/ai/redesign','/ai/aliyun/check','/ai/aliyun/redesign','/recognize','/generate']);
 const API_GET = new Set(['/api/config','/health']);
 const MAX_REQUEST = 20_000_000;
 const SEC = {'Cache-Control':'no-store','Pragma':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
@@ -37,8 +37,9 @@ async function verifyProof(env,scope,kind,value,proof) {
 }
 export function createGateway(assets, upstreamFetch=fetch) {
   return {async fetch(req,env={}) {
-    const url=new URL(req.url), path=url.pathname, method=req.method, user=req.headers.get('oai-authenticated-user-id');
-    if (!user) return json(401,{error:'请使用获授权的 ChatGPT 账号登录。'});
+    const url=new URL(req.url), path=url.pathname, method=req.method, identity=req.headers.get('oai-authenticated-user-id');
+    // Anonymous pages use a fresh browser-generated session UUID; signed-in visitors remain separately scoped.
+    const user=identity ? 'authenticated:'+identity : 'anonymous';
     if (method==='GET' && Object.hasOwn(assets,path)) {
       const asset=assets[path];return new Response(asset.body,{headers:{...SEC,'Content-Type':asset.type}});
     }
@@ -55,14 +56,17 @@ export function createGateway(assets, upstreamFetch=fetch) {
       if (!/^application\/json(?:;|$)/i.test(req.headers.get('Content-Type')||'')) return json(415,{error:'只接受 JSON 请求。'});
       const session=req.headers.get('X-Studio-Session')||'';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session)) return json(400,{error:'会话无效，请刷新页面。'});
-      const incomingKey=req.headers.get('X-OpenAI-Key');
-      if (incomingKey && !path.startsWith('/ai/')) return json(400,{error:'建模请求不需要 API Key。'});
+      const incomingKey=req.headers.get('X-OpenAI-Key'), aliKey=req.headers.get('X-DashScope-Key');
+      const isAli=path.startsWith('/ai/aliyun/');
+      if (path.startsWith('/ai/') && !(isAli?aliKey:incomingKey)?.trim()) return json(400,{error:'请输入所选供应商的个人 API Key。',code:'personal_api_key_required'});
+      if ((isAli&&incomingKey)||(!isAli&&aliKey)||(!path.startsWith('/ai/')&&incomingKey))return json(400,{error:'API Key 与所选服务不匹配，或建模请求不需要 Key。'});
       if (Number(req.headers.get('Content-Length'))>MAX_REQUEST) return json(413,{error:'文件过大。'});
       body=await req.arrayBuffer();
       if (!body.byteLength || body.byteLength>MAX_REQUEST) return json(413,{error:'文件过大或为空。'});
       headers.set('Origin',origin);headers.set('Content-Type','application/json');
       scope=await scopedSession(user,session);
       headers.set('X-Studio-Session',scope);
+      if(isAli)headers.set('X-DashScope-Key',aliKey.trim());
       // Reject legacy/original-image paths, including calls made outside the UI.
       if (path==='/recognize'||path==='/generate') {
         let payload;
@@ -71,12 +75,12 @@ export function createGateway(assets, upstreamFetch=fetch) {
         if (path==='/recognize') {
           if (payload.design_approved!==true||payload.asset_id||
               !await verifyProof(env,scope,'design',payload.image,payload.design_proof))
-            return json(400,{error:'请先用 GPT Image 生成并确认平面设计。',code:'gpt_design_required'});
+            return json(400,{error:'请先用所选 AI 图像服务生成并确认平面设计。',code:'gpt_design_required'});
           delete payload.design_proof;
           delete payload.asset_id;
         } else {
           if (!await verifyProof(env,scope,'master',payload.master_id,payload.master_proof))
-            return json(400,{error:'请先使用本次 GPT 设计建立建模几何。',code:'gpt_master_required'});
+            return json(400,{error:'请先使用本次 AI 设计建立建模几何。',code:'gpt_master_required'});
           delete payload.master_proof;
         }
         body=JSON.stringify(payload);
@@ -91,9 +95,9 @@ export function createGateway(assets, upstreamFetch=fetch) {
         const config=await res.json();
         if(config.version!=='11.0-online'||config.blender_required!==true) return json(503,{error:'云端版本或 Blender 配置不匹配。'});
         // Gateway owns the real service token; colleagues need only their own image key.
-        return json(200,{...config,token_required:false,mode:'chatgpt-team',design_mode:'gpt-image-only'});
+        return json(200,{...config,token_required:false,mode:'public-byok',design_mode:'ai-image-only',providers:config.providers||['openai']});
       }
-      if(path==='/ai/redesign'&&res.ok) {
+      if((path==='/ai/redesign'||path==='/ai/aliyun/redesign')&&res.ok) {
         const result=await res.json();
         if (typeof result.image!=='string'||!result.image.startsWith('data:image/png;base64,')||result.image.length>MAX_REQUEST-4096)
           return json(502,{error:'生图服务未返回可用于建模的图片。'});

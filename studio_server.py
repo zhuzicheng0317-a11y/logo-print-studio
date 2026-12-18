@@ -142,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
                             "default_model": DEFAULT_MODEL, "token_required": bool(self.server.token),
                             "mode": "team" if self.server.team else "local",
                             "blender_available": blender_available(), "blender_required": self.server.require_blender,
-                            "api_key_storage": "request_only", "master_ttl_seconds": self.server.masters.ttl})
+                            "api_key_storage": "request_only", "providers": ["openai", "aliyun"], "master_ttl_seconds": self.server.masters.ttl})
             elif self.path == "/health":
                 from blender_interface import blender_available
                 available = blender_available()
@@ -198,18 +198,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            if self.path not in {"/ai/check", "/ai/redesign", "/recognize", "/heritage", "/generate", "/search"}:
+            if self.path not in {"/ai/check", "/ai/redesign", "/ai/aliyun/check", "/ai/aliyun/redesign", "/recognize", "/heritage", "/generate", "/search"}:
                 raise RequestError("未知接口。", 404, "not_found")
             d, owner = self._payload()
             if self.path.startswith("/ai/"):
-                from ai_image import redesign, check_connection
-                # The key stays on this request stack, never on the server/client pool.
+                is_aliyun = self.path.startswith("/ai/aliyun/")
+                if (is_aliyun and self.headers.get("X-OpenAI-Key")) or (not is_aliyun and self.headers.get("X-DashScope-Key")):
+                    raise RequestError("API Key 与所选供应商不匹配。", 400, "unexpected_api_key")
+                # Each provider key remains request-scoped; never persist it.
                 with self.server.operation(owner, "ai"):
-                    fn = redesign if self.path == "/ai/redesign" else check_connection
-                    result = fn(d, api_key=self.headers.get("X-OpenAI-Key", ""),
-                                client_factory=self.server.image_client_factory)
+                    if is_aliyun:
+                        from aliyun_image import redesign, check_connection
+                        fn = redesign if self.path.endswith("/redesign") else check_connection
+                        result = fn(d, api_key=self.headers.get("X-DashScope-Key", ""))
+                    else:
+                        from ai_image import redesign, check_connection
+                        fn = redesign if self.path == "/ai/redesign" else check_connection
+                        result = fn(d, api_key=self.headers.get("X-OpenAI-Key", ""),
+                                    client_factory=self.server.image_client_factory)
             else:
-                if self.headers.get("X-OpenAI-Key"):
+                if self.headers.get("X-OpenAI-Key") or self.headers.get("X-DashScope-Key"):
                     raise RequestError("矢量和建模功能不需要 API Key，请刷新页面重试。", 400, "unexpected_api_key")
                 if self.path == "/search":
                     from assets9 import search
@@ -273,3 +281,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

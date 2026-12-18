@@ -226,6 +226,10 @@ def generate_master(d, owner, store=DEFAULT_STORE, mesh_inspector=None):
     if layers not in range(3, 9):
         raise ValueError("表层层数应为 3–8。")
     master = store.get(master_id, owner)
+    from parametric_route import is_parametric
+    if is_parametric(master):
+        from parametric_route import generate
+        return generate(master, master_id, layers, mesh_inspector)
     with ENGINE_LOCK:
         meshes, report, *_ = build_geometry(*master.geometry, width=master.width,
                                              thickness=layers * .1, surface_meshes=master.surfaces)
@@ -262,3 +266,4 @@ def response(d, model=False):
     if model:
         return generate_master({"master_id": recognized["master_id"], "layers": d.get("layers", 6)}, "local-script")
     return recognized
+

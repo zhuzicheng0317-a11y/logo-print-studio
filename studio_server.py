@@ -142,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
                             "default_model": DEFAULT_MODEL, "token_required": bool(self.server.token),
                             "mode": "team" if self.server.team else "local",
                             "blender_available": blender_available(), "blender_required": self.server.require_blender,
-                            "api_key_storage": "request_only", "providers": ["openai", "aliyun"], "master_ttl_seconds": self.server.masters.ttl})
+                            "api_key_storage": "request_only", "parametric_experiment": True, "providers": ["openai", "aliyun"], "master_ttl_seconds": self.server.masters.ttl})
             elif self.path == "/health":
                 from blender_interface import blender_available
                 available = blender_available()
@@ -217,8 +217,11 @@ class Handler(BaseHTTPRequestHandler):
                         result = fn(d, api_key=self.headers.get("X-OpenAI-Key", ""),
                                     client_factory=self.server.image_client_factory)
             else:
-                if self.headers.get("X-OpenAI-Key") or self.headers.get("X-DashScope-Key"):
-                    raise RequestError("矢量和建模功能不需要 API Key，请刷新页面重试。", 400, "unexpected_api_key")
+                parametric = self.path == "/recognize" and d.get("parametric") is True and d.get("design_approved") is True
+                if self.headers.get("X-DashScope-Key") or (self.headers.get("X-OpenAI-Key") and not parametric):
+                    raise RequestError("仅选用 GPT 视觉参数化时才允许分析 Key。", 400, "unexpected_api_key")
+                if "parametric" in d and type(d["parametric"]) is not bool:
+                    raise RequestError("参数化选项无效。")
                 if self.path == "/search":
                     from assets9 import search
                     query = d.get("query", "")
@@ -233,7 +236,11 @@ class Handler(BaseHTTPRequestHandler):
                             from blender_interface import build_and_validate
                             result = generate_master(d, owner, self.server.masters, mesh_inspector=build_and_validate if self.server.require_blender else None)
                         else:
-                            result = recognize_master(d, owner, self.server.masters)
+                            if parametric:
+                                from parametric_route import recognize
+                                result = recognize(d, owner, self.server.masters, self.headers.get("X-OpenAI-Key", ""), self.server.image_client_factory, legacy=recognize_master)
+                            else:
+                                result = recognize_master(d, owner, self.server.masters)
             self._send(result)
         except RequestError as exc:
             self._send({"error": str(exc), "code": exc.code}, exc.status)
@@ -281,4 +288,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 

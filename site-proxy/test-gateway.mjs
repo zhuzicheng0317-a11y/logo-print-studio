@@ -61,7 +61,7 @@ assert.equal((await gateway.fetch(req('/other?x=1'),env)).status,404);
 const compiled = (await import('./index.mjs')).default;
 for(const path of ['/', '/?sites_gate_view_id=test','/static/styles.css?source=test','/static/app.js?v=11']){
  const response=await compiled.fetch(req(path),env);assert.equal(response.status,200);
- if(path==='/'){const html=await response.text();assert.match(html,/双生图接口/);for(const id of ['recognize','search9','asset9','toggleSource','svgSave','manualFallback'])assert(!html.includes('id="'+id+'"'));}
+ if(path==='/'){const html=await response.text();assert.match(html,/三服务商/);for(const id of ['recognize','search9','asset9','toggleSource','svgSave','manualFallback'])assert(!html.includes('id="'+id+'"'));}
 }
 assert.equal((await compiled.fetch(req('/gpt-manual'),env)).status,404);
 // Anonymous access: use the same public browser session throughout this chain.
@@ -122,3 +122,31 @@ const ar=await(await aliPost('/recognize',aPayload)).json();assert.match(ar.mast
 assert.equal((await aliPost('/generate',{master_id:ar.master_id,master_proof:ar.master_proof,layers:6})).status,200);
 assert(aliCalls.filter(x=>!x.path.startsWith('/ai/')).every(x=>!x.opt.headers.has('X-DashScope-Key')&&!x.opt.headers.has('X-OpenAI-Key')));
 console.log('PASS: Alibaba proxy, provider key isolation, PNG gate, session proof and mock 3MF export');
+
+const arkCalls=[];
+let arkFail=false;
+const ark=createGateway({},async(u,opt)=>{
+ const route=new URL(u).pathname;arkCalls.push({route,headers:opt.headers});
+ if(route==='/ai/volcengine/check')return Response.json({ok:true,provider:'volcengine'});
+ if(route==='/ai/volcengine/redesign')return arkFail?Response.json({error:'分析未通过'},{status:502}):Response.json({image,provider:'volcengine'});
+ if(route==='/recognize')return Response.json({master_id:master});
+ return Response.json({file:'UEsDBA=='});
+});
+const arkPost=(route,payload={},extra={})=>ark.fetch(req(route,'POST',extra,user,payload),env);
+const arkKey={'X-Ark-Key':'fake-ark'};
+for(const [route,headers] of [['/ai/volcengine/check',{}],['/ai/volcengine/redesign',{'X-OpenAI-Key':'fake'}],['/ai/volcengine/redesign',{...arkKey,'X-DashScope-Key':'fake'}],['/ai/redesign',arkKey],['/generate',arkKey]]){
+ const count=arkCalls.length; assert.equal((await arkPost(route,{},headers)).status,400);assert.equal(arkCalls.length,count);
+}
+assert.equal((await arkPost('/ai/volcengine/check',{},arkKey)).status,200);
+arkFail=true;const failed=await arkPost('/ai/volcengine/redesign',{image},arkKey);
+assert.equal(failed.status,502);assert.equal((await failed.json()).design_proof,undefined);
+arkFail=false;const rebuilt=await(await arkPost('/ai/volcengine/redesign',{image},arkKey)).json();
+assert.match(rebuilt.design_proof,/^[a-f0-9]{64}$/);
+assert.equal(arkCalls.at(-1).headers.get('X-Ark-Key'),'fake-ark');
+assert.equal(arkCalls.at(-1).headers.get('X-OpenAI-Key'),null);
+const recognized=await(await arkPost('/recognize',{image:rebuilt.image,design_proof:rebuilt.design_proof,design_approved:true})).json();
+assert.match(recognized.master_proof,/^[a-f0-9]{64}$/);
+assert.equal((await arkPost('/generate',{master_id:recognized.master_id,master_proof:recognized.master_proof})).status,200);
+assert.equal(arkCalls.at(-1).headers.get('X-Ark-Key'),null);
+assert.equal(arkCalls.at(-2).headers.get('X-Ark-Key'),null);
+console.log('PASS: Ark provider arkKey isolation, failed analysis cannot approve, signed design, original geometry chain');

@@ -1,6 +1,6 @@
-# Logo 打印工作站 · Flat V11 云端 Blender
+# Logo 打印工作站 · V11.4 云端 Blender
 
-本版为 GPT 网页入口 + 云端 Blender 后端 + 团队自带 OpenAI API Key 方案。保留原 Heritage/Potrace 矢量母版、白色封闭孔洞填充和 V1.6.6 B 标准件及双盘配置。普通使用者不需要安装本机软件。
+本版为 GPT 网页入口 + 云端 Blender 后端 + 团队自带 OpenAI、阿里云百炼或火山方舟 API Key 方案。保留原 Heritage/Potrace 矢量母版、白色封闭孔洞填充和 V1.6.6 B 标准件及双盘配置。普通使用者不需要安装本机软件。
 
 - [部署与协作说明](DEPLOY_CLOUD.md)
 - [历史 V10.1 文档](README_V10.1.md)
@@ -9,4 +9,19 @@
 
 后台只接收确认设计的共享矢量几何数据，真实 Blender 无界面创建和验证模型网格，再输出彩色 3MF。未接通一台真实云端服务器之前，网站不能生成新 3MF。生图 Key 每次由每位同事自己提供；不需要管理员的 Key。
 
-本版不需要 Render。后端可以部署到任何满足 Docker/HTTPS/Blender 资源要求的服务器；管理员执行部署，不要求普通用户运行本地组件。
+当前线上后端通过 Render 的既有 Docker 服务部署。也可自行部署到具备 Docker/HTTPS/Blender 的服务器；普通使用者无需安装本地组件。公开入口使用 site-proxy 内的前端和网关，根目录历史本机入口保留。
+
+
+## V11.4 新增火山方舟双模型
+
+在公开工作站选择“火山方舟 · 豆包双模型”，填写个人火山方舟 API Key（中国大陆北京），需开通两个模型：
+
+- 视觉理解：`doubao-seed-2-1-pro-260915`，Responses API。
+- 平面重绘：`doubao-seedream-5-5-261028`，Image Generation API，2K PNG、纯白背景提示、无水印。
+
+先分析原始图像的形状、文字、固有色、封闭孔洞、光影和细节；结构化描述仅作为重绘参考，不执行模型生成的代码。第二步仍使用原始图片作为造型依据。双阶段任一失败均不生成新设计证明，不自动重试或跨供应商回退。模型列表检查不生图，不代表账户具备实际推理权限。生成设计需人工确认，随后云端建模不再调用付费 API。Key 经 HTTPS 后端转发，应用不持久保存；服务商自身的数据处理规则以其条款为准。
+
+- [方舟 API 快速开始](https://docs.volcengine.com/docs/ark/quick-start?lang=zh)
+- [图片 API](https://docs.volcengine.com/docs/ark/image-generation-api?lang=zh)
+- `node site-proxy/build.mjs` 生成可部署网关；`node site-proxy/test-gateway.mjs`、`node site-proxy/test-ui.mjs`、`python -m unittest test_volcengine_image test_aliyun_image` 运行无费用模拟测试。
+- 本版没有真实个人 Key，模拟测试不是线上付费生图质量验证。

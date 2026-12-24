@@ -1,5 +1,5 @@
 // Fixed destinations, visitor/session isolation and no persisted credentials.
-const API_POST = new Set(['/ai/check','/ai/redesign','/ai/aliyun/check','/ai/aliyun/redesign','/recognize','/generate']);
+const API_POST = new Set(['/ai/check','/ai/redesign','/ai/aliyun/check','/ai/aliyun/redesign','/ai/volcengine/check','/ai/volcengine/redesign','/recognize','/generate']);
 const API_GET = new Set(['/api/config','/health']);
 const MAX_REQUEST = 20_000_000;
 const SEC = {'Cache-Control':'no-store','Pragma':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
@@ -56,17 +56,18 @@ export function createGateway(assets, upstreamFetch=fetch) {
       if (!/^application\/json(?:;|$)/i.test(req.headers.get('Content-Type')||'')) return json(415,{error:'只接受 JSON 请求。'});
       const session=req.headers.get('X-Studio-Session')||'';
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session)) return json(400,{error:'会话无效，请刷新页面。'});
-      const incomingKey=req.headers.get('X-OpenAI-Key'), aliKey=req.headers.get('X-DashScope-Key');
-      const isAli=path.startsWith('/ai/aliyun/');
-      if (path.startsWith('/ai/') && !(isAli?aliKey:incomingKey)?.trim()) return json(400,{error:'请输入所选供应商的个人 API Key。',code:'personal_api_key_required'});
-      if ((isAli&&incomingKey)||(!isAli&&aliKey)||(!path.startsWith('/ai/')&&incomingKey))return json(400,{error:'API Key 与所选服务不匹配，或建模请求不需要 Key。'});
+      const keyNames=['X-OpenAI-Key','X-DashScope-Key','X-Ark-Key'];
+      const isAI=path.startsWith('/ai/');
+      const selectedKey=path.startsWith('/ai/volcengine/')?'X-Ark-Key':path.startsWith('/ai/aliyun/')?'X-DashScope-Key':'X-OpenAI-Key';
+      if (keyNames.some(h=>req.headers.has(h)&&(!isAI||h!==selectedKey))) return json(400,{error:'API Key 与所选服务不匹配，或建模请求不需要 Key。'});
+      if (isAI && !req.headers.get(selectedKey)?.trim()) return json(400,{error:'请输入所选供应商的个人 API Key。',code:'personal_api_key_required'});
       if (Number(req.headers.get('Content-Length'))>MAX_REQUEST) return json(413,{error:'文件过大。'});
       body=await req.arrayBuffer();
       if (!body.byteLength || body.byteLength>MAX_REQUEST) return json(413,{error:'文件过大或为空。'});
       headers.set('Origin',origin);headers.set('Content-Type','application/json');
       scope=await scopedSession(user,session);
       headers.set('X-Studio-Session',scope);
-      if(isAli)headers.set('X-DashScope-Key',aliKey.trim());
+      if(isAI)headers.set(selectedKey,req.headers.get(selectedKey).trim());
       // Reject legacy/original-image paths, including calls made outside the UI.
       if (path==='/recognize'||path==='/generate') {
         let payload;
@@ -85,7 +86,6 @@ export function createGateway(assets, upstreamFetch=fetch) {
         }
         body=JSON.stringify(payload);
       }
-      if (incomingKey) headers.set('X-OpenAI-Key',incomingKey);
     }
     try {
       const res=await upstreamFetch(origin+path,{method,headers,body,redirect:'manual'});
@@ -97,7 +97,7 @@ export function createGateway(assets, upstreamFetch=fetch) {
         // Gateway owns the real service token; colleagues need only their own image key.
         return json(200,{...config,token_required:false,mode:'public-byok',design_mode:'ai-image-only',providers:config.providers||['openai']});
       }
-      if((path==='/ai/redesign'||path==='/ai/aliyun/redesign')&&res.ok) {
+      if((path==='/ai/redesign'||path==='/ai/aliyun/redesign'||path==='/ai/volcengine/redesign')&&res.ok) {
         const result=await res.json();
         if (typeof result.image!=='string'||!result.image.startsWith('data:image/png;base64,')||result.image.length>MAX_REQUEST-4096)
           return json(502,{error:'生图服务未返回可用于建模的图片。'});

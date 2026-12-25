@@ -476,7 +476,7 @@ for (const control of document.querySelectorAll('[data-geometry]')) {
     $('fillHelp').textContent = $('forceFill').checked
       ? '当前已启用高级设置中的强制填充，请核对外部凹口。'
       : ($('fillWhite').value === 'auto'
-        ? '自动模式识别正面封闭白色区；白色背板始终为左右对称的实心整体。'
+        ? '自动模式识别正面封闭白色区；白色背板始终为正圆形实心整体。'
         : '保留正面负空间，不额外识别白色面层；实心白色背板仍填满内部，不形成贯穿孔。');
   });
 }
@@ -502,14 +502,14 @@ $('go').addEventListener('click', () => runTask('正在从已确认的平面设�
   const size = Number.isFinite(width) && Number.isFinite(height) ? `${width.toFixed(2)} × ${height.toFixed(2)} mm` : '模型已生成';
   const backing = result.report?.backing_reinforcement;
   const bw = Number(backing?.backing_width_mm), bh = Number(backing?.backing_height_mm);
-  const boardSize = backing?.mode === 'symmetric_solid_outer_envelope' && bw > 0 && bh > 0
-    ? ` · 白板 ${bw.toFixed(2)} × ${bh.toFixed(2)} mm` : '';
+  const boardSize = backing?.mode === 'fixed_circle_template' && bw > 0 && bh > 0
+    ? ` · 白板 Ø${bw.toFixed(2)} mm` : '';
   $('modelMeta').textContent = `正面 ${size}${boardSize} · 色层 ${(layers * .1).toFixed(1)} mm · 拖动旋转`;
   setReport({...master.report, ...result.report});
   setStatus(backing?.warning
     ? backing.warning + ' 3MF 已生成，请在切片软件中检查连接强度。'
-    : backing?.mode === 'symmetric_solid_outer_envelope'
-      ? 'Blender 检查通过：左右对称实心白板、内部无贯穿孔，3MF 可下载。请核对正面颜色及成品外尺寸。'
+    : backing?.mode === 'fixed_circle_template'
+      ? 'Blender 检查通过：正圆形实心白板、内部无贯穿孔，3MF 可下载。请核对正面颜色及成品外尺寸。'
       : backing?.applied
       ? 'Blender 检查通过，已生成加固背板，3MF 可下载。请核对连接处及颜色。'
       : 'Blender 网格检查通过，3MF 已生成，可下载。请在切片软件中核对模型细节和颜色。');

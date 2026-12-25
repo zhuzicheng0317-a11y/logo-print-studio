@@ -1,4 +1,4 @@
-"""V11.8: generic mirrored solid backing, without brand exceptions."""
+"""V11.9C: generic circular solid backing, without brand exceptions."""
 import sys
 from pathlib import Path
 import unittest
@@ -15,10 +15,17 @@ class SymmetricBackingTests(unittest.TestCase):
     def assert_envelope(self,g):
         low,base,r=backing_footprints(g)
         x=r["axis_x_mm"]
-        self.assertEqual(r["mode"],"symmetric_solid_outer_envelope")
+        self.assertEqual(r["mode"],"fixed_circle_template")
         self.assertEqual(base.geom_type,"Polygon")
         self.assertEqual(len(base.interiors),0)
         self.assertEqual(len(low.interiors),0)
+        self.assertAlmostEqual(r["backing_width_mm"],r["diameter_mm"],places=4)
+        self.assertAlmostEqual(r["backing_height_mm"],r["diameter_mm"],places=4)
+        self.assertEqual(r["diameter_mm"],int(r["diameter_mm"]))
+        self.assertGreaterEqual(g.distance(base.boundary),.899)
+        cx,cy=x,r["center_y_mm"]
+        for px,py in base.exterior.coords:
+            self.assertAlmostEqual(((px-cx)**2+(py-cy)**2)**.5,r["diameter_mm"]/2,places=4)
         self.assertLess(g.difference(base).area,1e-8)
         self.assertLess(base.symmetric_difference(mirror(base,x)).area,1e-6)
         self.assertLess(low.symmetric_difference(mirror(low,x)).area,1e-6)
@@ -45,7 +52,7 @@ class SymmetricBackingTests(unittest.TestCase):
         surface=_extrude(g,0,1,precision=None)
         before=surface.vertices.copy()
         meshes,report,*_=build_geometry(g,{0:g},[np.array([0,0,0])],[],surface_meshes={0:surface})
-        self.assertEqual(report["backing_reinforcement"]["mode"],"symmetric_solid_outer_envelope")
+        self.assertEqual(report["backing_reinforcement"]["mode"],"fixed_circle_template")
         np.testing.assert_array_equal(meshes[1][2].vertices[:,:2],before[:,:2])
         np.testing.assert_array_equal(surface.vertices,before)
         self.assertTrue(all(m.is_volume for _,_,m in meshes))

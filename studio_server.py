@@ -139,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
                 from ai_image import SUPPORTED_MODELS, DEFAULT_MODEL
                 from blender_interface import blender_available
                 from volcengine_image import VISION_MODEL, IMAGE_MODEL
-                self._send({"version": VERSION, "release": "11.8", "backing_mode": "symmetric_solid_outer_envelope", "backing_reinforcement": True, "flat_assessment": True, "models": SUPPORTED_MODELS,
+                self._send({"version": VERSION, "release": "11.9C", "backing_mode": "fixed_circle_template", "backing_reinforcement": True, "flat_assessment": True, "models": SUPPORTED_MODELS,
                             "default_model": DEFAULT_MODEL, "token_required": bool(self.server.token),
                             "mode": "team" if self.server.team else "local",
                             "blender_available": blender_available(), "blender_required": self.server.require_blender,
@@ -148,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
                 from blender_interface import blender_available
                 available = blender_available()
                 ready = available or not self.server.require_blender
-                self._send({"status": "ok" if ready else "unavailable", "version": VERSION, "release": "11.8", "backing_mode": "symmetric_solid_outer_envelope", "blender_available": available, "blender_required": self.server.require_blender}, 200 if ready else 503)
+                self._send({"status": "ok" if ready else "unavailable", "version": VERSION, "release": "11.9C", "backing_mode": "fixed_circle_template", "blender_available": available, "blender_required": self.server.require_blender}, 200 if ready else 503)
             elif self.path in STATIC_FILES:
                 path, mime = STATIC_FILES[self.path]
                 self._send((ROOT / path).read_bytes(), content_type=mime)

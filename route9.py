@@ -238,7 +238,7 @@ def generate_master(d, owner, store=DEFAULT_STORE, mesh_inspector=None):
         model = io.BytesIO(export(preview))
         with zipfile.ZipFile(model, "a", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("Metadata/logo_print_studio.json", json.dumps({
-                "version": "10.1-byok", "master_sha256": master.output["master_sha256"],
+                "version": "11.9C", "backing": report["backing_reinforcement"], "master_sha256": master.output["master_sha256"],
                 "width_mm": master.width, "surface_layers": layers,
                 "surface_thickness_mm": layers * .1,
                 "xy_geometry": "identical to the preview master; only Z is transformed",

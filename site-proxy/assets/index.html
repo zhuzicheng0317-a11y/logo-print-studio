@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Logo 打印工作站 · V11.8 · 智能判断 · 对称实心背板</title>
+  <title>Logo 打印工作站 · V11.9C · 智能判断 · 正圆形实心背板</title>
   <link rel="stylesheet" href="/static/styles.css">
   <script type="module" src="/static/app.js"></script>
 </head>
@@ -14,7 +14,7 @@
       <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
       <span><strong>Logo 打印工作站</strong><small>LOGO PRINT STUDIO</small></span>
     </a>
-    <div class="header-meta"><span class="version">V11.8 · 智能判断 · 对称实心背板</span><span class="local-note">AI 设计 · 云端建模 · 打印</span></div>
+    <div class="header-meta"><span class="version">V11.9C · 智能判断 · 正圆形实心背板</span><span class="local-note">AI 设计 · 云端建模 · 打印</span></div>
   </header>
 
   <main class="workspace">
@@ -82,10 +82,10 @@
         <div class="field-row">
           <label class="field">表层层数<select id="layers" data-geometry data-lock><option value="3">3 层 · 0.3 mm</option><option value="4">4 层 · 0.4 mm</option><option value="5">5 层 · 0.5 mm</option><option value="6" selected>6 层 · 0.6 mm</option><option value="7">7 层 · 0.7 mm</option><option value="8">8 层 · 0.8 mm</option></select></label>
         </div>
-        <p class="help">主体颜色数不含自动白色区域，最多 3 色；四色及以上 Logo 可能合并关键色，请核对分色预览。背板厚 3.6 mm；自动沿整体图文外轮廓生成左右对称的实心白板，内部无贯穿孔，保留正面设计及榫卯尺寸（成品外尺寸会增加）。</p>
+        <p class="help">主体颜色数不含自动白色区域，最多 3 色；四色及以上 Logo 可能合并关键色，请核对分色预览。背板厚 3.6 mm；根据完整图文尺寸自动生成居中的正圆形实心白板（直径向上取整至毫米），内部无贯穿孔，保留正面设计及榫卯尺寸（成品外尺寸会增加）。</p>
         <label class="check-label"><input id="remove" type="checkbox" checked data-geometry data-lock><span>去除纯色背景</span></label>
         <label class="field">正面白色区域处理<select id="fillWhite" data-geometry data-lock><option value="auto" selected>自动填充封闭孔洞</option><option value="off">保留正面负空间</option></select></label>
-        <p id="fillHelp" class="help">自动模式识别正面封闭白色区。无论此设置如何，背板均为左右对称的实心白色整体，负空间显示为底板色。</p>
+        <p id="fillHelp" class="help">自动模式识别正面封闭白色区。无论此设置如何，背板均为正圆形实心白色整体，负空间显示为底板色。</p>
         <button id="go" class="button primary full" type="button" disabled>Blender 建模 · 生成 3MF</button>
         <p class="help">确认原图或 AI 平面设计后才能生成 3MF；修改打印参数可直接重新建模，无需再次生图。</p>
       </section>

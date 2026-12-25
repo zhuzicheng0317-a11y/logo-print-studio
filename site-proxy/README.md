@@ -10,4 +10,4 @@ ChatGPT Sites 内发布 `dist/server/index.js`（对应 index.mjs），配置既
 
 编辑 assets/ 与 gateway.mjs 后运行 `node site-proxy/build.mjs`；运行 `node site-proxy/test-ui.mjs` 完成模拟页面流程检查。
 
-V11.8：生产默认整体左右对称实心背板。正面分色选项不改变背板实心策略。网关路由、签名、匿名会话隔离及自有 API Key 流程保持不变。
+V11.9C：生产默认标准正圆形实心背板。正面分色选项不改变背板实心策略。网关路由、签名、匿名会话隔离及自有 API Key 流程保持不变。

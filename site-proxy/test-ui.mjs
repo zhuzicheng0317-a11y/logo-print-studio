@@ -18,7 +18,7 @@ let aiFail=true, calls=[], flatClass='ai_recommended';
 const gateway=createGateway({},async(url,opt)=>{
  const route=new URL(url).pathname; const payload=opt.body?JSON.parse(typeof opt.body==='string'?opt.body:new TextDecoder().decode(opt.body)):{};
  calls.push({route,payload,hasKey:['X-OpenAI-Key','X-DashScope-Key','X-Ark-Key'].some(h=>opt.headers.has(h)),arkKey:opt.headers.has('X-Ark-Key')});
- if(route==='/api/config')return Response.json({version:'11.0-online',release:'11.8',backing_mode:'symmetric_solid_outer_envelope',flat_assessment:true,blender_required:true,blender_available:true,providers:['openai','aliyun','volcengine']});
+ if(route==='/api/config')return Response.json({version:'11.0-online',release:'11.9C',backing_mode:'fixed_circle_template',flat_assessment:true,blender_required:true,blender_available:true,providers:['openai','aliyun','volcengine']});
  if(route==='/assess-flat')return Response.json({assessment_version:'flat-v1',classification:flatClass,reasons:['测试']});
  if(route==='/ai/redesign')return aiFail?Response.json({error:'模拟生图失败'},{status:429}):Response.json({image:design,model:'test'});
  if(route==='/ai/aliyun/check')return Response.json({ok:true,provider:'aliyun'});
@@ -26,7 +26,7 @@ const gateway=createGateway({},async(url,opt)=>{
  if(route==='/ai/volcengine/check')return Response.json({ok:true,provider:'volcengine'});
  if(route==='/ai/volcengine/redesign')return Response.json({image:design,provider:'volcengine',vision_model:'doubao-seed-2-1-pro-260915'});
  if(route==='/recognize')return Response.json({master_id:'mock-master',svg:'<svg/>',preview:design,report:{}});
- if(route==='/generate')return Response.json({file:'UEsDBA==',meshes:[],width:30.83,height:20,report:{blender:{all_manifold:true},backing_reinforcement:{mode:'symmetric_solid_outer_envelope',applied:true,backing_holes:0,backing_width_mm:33,backing_height_mm:22}}});
+ if(route==='/generate')return Response.json({file:'UEsDBA==',meshes:[],width:30.83,height:20,report:{blender:{all_manifold:true},backing_reinforcement:{mode:'fixed_circle_template',applied:true,backing_holes:0,backing_width_mm:33,backing_height_mm:33,diameter_mm:33}}});
  throw Error('unexpected '+route)
 
 });
@@ -77,6 +77,6 @@ elements.approved.checked=true;elements.approved.handlers.change();assert(!eleme
 const start=calls.length;await elements.go.handlers.click();assert(!elements.save.disabled);
 assert.equal(calls[start].route,'/recognize');assert.equal(calls[start].payload.image,original);
 assert(calls.slice(start).every(c=>!c.hasKey&&!c.route.startsWith('/ai/')));
-assert.match(elements.status.textContent,/左右对称实心白板/);
-assert.match(elements.modelMeta.textContent,/白板 33.00 × 22.00 mm/);
+assert.match(elements.status.textContent,/正圆形实心白板/);
+assert.match(elements.modelMeta.textContent,/白板 Ø33.00 mm/);
 console.log('PASS: direct original: user confirmation, no paid provider, unchanged original bytes, 3MF');

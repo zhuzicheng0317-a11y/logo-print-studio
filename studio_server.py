@@ -139,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
                 from ai_image import SUPPORTED_MODELS, DEFAULT_MODEL
                 from blender_interface import blender_available
                 from volcengine_image import VISION_MODEL, IMAGE_MODEL
-                self._send({"version": VERSION, "release": "11.5", "flat_assessment": True, "models": SUPPORTED_MODELS,
+                self._send({"version": VERSION, "release": "11.6", "backing_reinforcement": True, "flat_assessment": True, "models": SUPPORTED_MODELS,
                             "default_model": DEFAULT_MODEL, "token_required": bool(self.server.token),
                             "mode": "team" if self.server.team else "local",
                             "blender_available": blender_available(), "blender_required": self.server.require_blender,

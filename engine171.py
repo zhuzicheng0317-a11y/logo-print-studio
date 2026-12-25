@@ -80,18 +80,22 @@ def prepare(im,width=30.83,k=3,remove=True,fill_white='auto'):
 def build(im,width=30.83,k=3,remove=True,thickness=.6,fill_white='auto'):
  return build_geometry(*prepare(im,width,k,remove,fill_white),width=width,thickness=thickness)
 def build_geometry(g,r,c,w,width=30.83,thickness=.6,surface_meshes=None):
- base=g.buffer(.3,join_style=2); pp=list(shapely.get_parts(base)); ribs=[]
- if 1<len(pp)<=4:
-  pairs=[(a,b) for i,a in enumerate(pp) for b in pp[i+1:]]
- else:
-  pairs=[]
- for a,b in pairs:
-  u,v=nearest_points(a,b); ribs.append(LineString([u,v]).buffer(1.15))
- base=unary_union([base,*ribs]); pp=list(shapely.get_parts(base))
- while len(pp)>1:
-  a,b=min(((a,b) for i,a in enumerate(pp) for b in pp[i+1:]),key=lambda ab:ab[0].distance(ab[1]));u,v=nearest_points(a,b); base=base.union(LineString([u,v]).buffer(1.15));pp=list(shapely.get_parts(base))
- x=(g.bounds[0]+g.bounds[2])/2;y=base.bounds[1];target=nearest_points(base,Point(x,y))[0]; base=base.union(LineString([(x,y+.6),target.coords[0]]).buffer(1.6)).intersection(box(-1000,y,1000,1000)); peg=box(x-1.1,y-3,x+1.1,y+.8); base=base.union(base.buffer(.35).buffer(-.35)); base=shapely.set_precision(base,1e-5);low=shapely.set_precision(base.union(peg),1e-5).union(base)
- m=layered([low,base],[0,2.2,3.6]); assert m.is_volume and len(m.split())==1
+ from backing_reinforce import backing_footprints
+ low,base,backing_report=backing_footprints(g)
+ try:
+  m=layered([low,base],[0,2.2,3.6])
+  if not m.is_volume or len(m.split())!=1:
+   raise ValueError("背板不是单一实体")
+ except ValueError:
+  if not backing_report["applied"]:
+   raise
+  # Preserve the proven geometry if a new reinforcement introduces an
+  # invalid solid. Report the rollback visibly; never silently weaken it.
+  low,base,legacy_report=backing_footprints(g,reinforce=False)
+  m=layered([low,base],[0,2.2,3.6])
+  if not m.is_volume or len(m.split())!=1:
+   raise ValueError("原版背板也未通过单一水密实体检查。")
+  backing_report={**legacy_report,"mode":"legacy_fallback","warning":"自动加固轮廓未通过网格检验，已回退原版背板；请检查薄弱连接。"}
  meshes=[('Logo backing','#F2F2E8',m)]
  for i,q in r.items():
   if q.is_empty or q.area<1e-8:continue
@@ -100,4 +104,4 @@ def build_geometry(g,r,c,w,width=30.83,thickness=.6,surface_meshes=None):
   else:
    m=surface_meshes[i].copy();m.vertices[:,2]=3.6+m.vertices[:,2]*thickness
   assert m.is_volume;meshes.append(('Logo color '+str(i),'#'+''.join('%02X'%v for v in c[i]),m))
- report={'coverage_error_mm2':g.symmetric_difference(unary_union(list(r.values()))).area,'widths':w,'recommended_width_mm':round(width*max([1]+[.4/v['estimated_p10_width_mm'] for v in w if v['estimated_p10_width_mm']]),2),'colors':len(set(x[1] for x in meshes))};return meshes,report,g,r,c
+ report={'backing_reinforcement':backing_report,'coverage_error_mm2':g.symmetric_difference(unary_union(list(r.values()))).area,'widths':w,'recommended_width_mm':round(width*max([1]+[.4/v['estimated_p10_width_mm'] for v in w if v['estimated_p10_width_mm']]),2),'colors':len(set(x[1] for x in meshes))};return meshes,report,g,r,c

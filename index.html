@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Logo 打印工作站 · Flat V10</title>
+  <title>Logo 打印工作站 · V11.9C · 正圆形实心背板</title>
   <link rel="stylesheet" href="/static/styles.css">
-  <script type="module" src="/static/online-link.mjs"></script>
+  <script type="module" src="/static/app.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -14,7 +14,7 @@
       <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
       <span><strong>Logo 打印工作站</strong><small>LOGO PRINT STUDIO</small></span>
     </a>
-    <div class="header-meta"><span class="version">Flat V10</span><span class="local-note">设计 · 矢量 · 打印</span></div>
+    <div class="header-meta"><span class="version">V11.9C · 正圆形实心背板</span><span class="local-note">设计 · 矢量 · 打印</span></div>
   </header>
 
   <main class="workspace">
@@ -27,14 +27,14 @@
           <span>PNG、JPG 或 WebP · 最大 12 MB</span>
           <input id="upload" type="file" accept="image/png,image/jpeg,image/webp" data-lock>
         </label>
-        <p id="fileInfo" class="file-info">原图会用于设计参考或本地识别。</p>
-        <label class="field">导入网站制作单<input id="projectFile" type="file" accept=".json,application/json" data-lock></label>
-        <a href="https://logo-print-studio.forgivingdell32.chatgpt.site" target="_blank" rel="noopener noreferrer">打开团队网站</a>
+        <p id="fileInfo" class="file-info">原图会用于设计参考或云端识别。</p>
+        <label class="field">导入历史制作单<input id="projectFile" type="file" accept=".json,application/json" data-lock></label>
+        <p id="backendStatus" class="help" role="status">正在检查云端建模服务…</p><a id="manualFallback" href="/gpt-manual" hidden>备用 GPT 制作流程</a>
       </section>
 
       <section class="panel">
         <div class="section-heading"><span class="step">02</span><h2>AI 扁平化设计</h2><span class="tag">可选</span></div>
-        <p class="intro">去除光影和反光，统一色块。已有平面 Logo 可以直接进行本地识别。</p>
+        <p class="intro">去除光影和反光，统一色块。已有平面 Logo 可以直接进行云端识别。</p>
 
         <details id="apiSettings" class="settings" open>
           <summary><span>接入自己的 OpenAI API</span><span id="keyBadge" class="key-badge">未填写</span></summary>
@@ -44,8 +44,8 @@
               <input id="apiKey" type="password" placeholder="填写你自己的 API Key" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="keyHelp" data-lock>
               <button id="showKey" class="text-button" type="button" aria-pressed="false" aria-label="显示 API Key">显示</button>
             </div>
-            <p id="keyHelp" class="help">仅在当前页面使用，刷新或关闭后需重新填写。Key 经本站后台转发至 OpenAI，请在可信的工作站使用。</p>
-            <p id="secureWarning" class="inline-warning" hidden>团队网站需使用 HTTPS，才能在这里填写 API Key。也可在自己的电脑上使用本地工作站。</p>
+            <p id="keyHelp" class="help">仅在当前页面使用，刷新或关闭后需重新填写。Key 仅在 AI 请求中通过经管理员配置的云端服务转发至 OpenAI；不保存、不写入制作单。</p>
+            <p id="secureWarning" class="inline-warning" hidden>团队网站需使用 HTTPS，才能在这里填写 API Key。</p>
             <div class="key-actions">
               <button id="checkKey" class="button secondary small" type="button" disabled>检查连接</button>
               <button id="clearKey" class="text-button" type="button" disabled>清除 Key</button>
@@ -61,24 +61,24 @@
 
         <label class="field" for="instructions">补充设计要求<textarea id="instructions" rows="3" maxlength="2000" placeholder="例如：保留文字和外形，去除金属反光，保留真实白色区域。" data-lock></textarea></label>
         <button id="redesign" class="button primary full" type="button" disabled>生成扁平化设计 <span class="button-meta">API 计费</span></button>
-        <p id="aiHint" class="help">填写 Key 后可生成设计；本地识别和 3MF 导出无需 Key。</p>
+        <p id="aiHint" class="help">填写 Key 后可生成设计；云端识别和 3MF 导出无需 Key。</p>
       </section>
 
       <section class="panel">
         <div class="section-heading"><span class="step">03</span><h2>打印设置</h2></div>
         <div class="field-row">
-          <label class="field">Logo 最大边长 <span class="unit">mm</span><input id="width" type="number" min="15" max="80" step="0.01" value="30.83" data-geometry data-lock></label>
+          <label class="field">Logo 正面最大边长 <span class="unit">mm</span><input id="width" type="number" min="15" max="80" step="0.01" value="30.83" data-geometry data-lock></label>
           <label class="field">主体颜色数<select id="colors" data-geometry data-lock><option value="1">1 色</option><option value="2">2 色</option><option value="3" selected>3 色</option></select></label>
         </div>
         <div class="field-row">
           <label class="field">表层层数<select id="layers" data-geometry data-lock><option value="3">3 层 · 0.3 mm</option><option value="4">4 层 · 0.4 mm</option><option value="5">5 层 · 0.5 mm</option><option value="6" selected>6 层 · 0.6 mm</option><option value="7">7 层 · 0.7 mm</option><option value="8">8 层 · 0.8 mm</option></select></label>
         </div>
-        <p class="help">主体颜色数不含自动白色区域。背板厚度沿用 3.6 mm。</p>
+        <p class="help">主体颜色数不含自动白色区域。背板厚 3.6 mm，根据完整图文尺寸自动生成居中的正圆形实心白板（直径向上取整至毫米），成品外尺寸会增加。</p>
         <label class="check-label"><input id="remove" type="checkbox" checked data-geometry data-lock><span>去除纯色背景</span></label>
-        <label class="field">白色区域处理<select id="fillWhite" data-geometry data-lock><option value="auto" selected>自动填充封闭孔洞</option><option value="off">保留镂空</option></select></label>
-        <p id="fillHelp" class="help">自动模式用白色填充封闭孔洞，开放的外部空隙继续保留。</p>
-        <button id="recognize" class="button secondary full" type="button" disabled>本地识别 · 预览矢量</button>
-        <button id="go" class="button primary full" type="button" disabled>生成 3MF 模型</button>
+        <label class="field">正面白色区域处理<select id="fillWhite" data-geometry data-lock><option value="auto" selected>自动填充封闭孔洞</option><option value="off">保留正面负空间</option></select></label>
+        <p id="fillHelp" class="help">自动模式识别正面封闭白色区。无论此设置如何，背板均为正圆形实心白色整体，负空间显示为底板色。</p>
+        <button id="recognize" class="button secondary full" type="button" disabled>云端识别 · 预览矢量</button>
+        <button id="go" class="button primary full" type="button" disabled>Blender 建模 · 生成 3MF</button>
         <p class="help">模型使用已生成的矢量母版。修改参数后会重新建立母版。</p>
       </section>
 
@@ -95,7 +95,7 @@
           <label class="field" for="brand">品牌或资源关键词<input id="brand" type="text" maxlength="120" placeholder="企业名称" data-lock></label>
           <button id="search9" class="button secondary small" type="button">检索资源库</button>
           <pre id="hits" class="search-results" hidden></pre>
-          <label class="field" for="asset9">本地候选编号<input id="asset9" type="text" maxlength="80" placeholder="确认候选后填写，可留空" data-geometry data-lock></label>
+          <label class="field" for="asset9">资产候选编号<input id="asset9" type="text" maxlength="80" placeholder="确认候选后填写，可留空" data-geometry data-lock></label>
           <p class="help">检索结果需要人工核对，只有确认匹配的资产才用于建模。</p>
         </div>
       </details>
@@ -104,7 +104,7 @@
     <div class="results">
       <section class="panel comparison-panel">
         <div class="panel-title"><div><p class="eyebrow">DESIGN REVIEW</p><h2>确认设计，再生成模型</h2></div><span id="sourceBadge" class="source-badge">等待上传</span></div>
-        <p id="sourceHint" class="intro">上传后可直接本地识别，也可先用 GPT Image 生成平面设计。</p>
+        <p id="sourceHint" class="intro">上传后可直接云端识别，也可先用 GPT Image 生成平面设计。</p>
         <div class="comparison-grid">
           <figure id="originalCard" class="image-card">
             <figcaption><span>原始图片</span><span id="originalSource" class="source-label" hidden>当前来源</span></figcaption>
@@ -118,7 +118,7 @@
           </figure>
           <figure id="vectorCard" class="image-card">
             <figcaption><span>矢量母版预览</span><span id="masterBadge" class="source-label" hidden>已生成</span></figcaption>
-            <div class="image-stage checker"><img id="flat" alt="用于 3MF 建模的矢量母版预览" hidden><div id="flatEmpty" class="image-empty"><span class="empty-symbol" aria-hidden="true">03</span><span>本地识别后显示</span></div></div>
+            <div class="image-stage checker"><img id="flat" alt="用于 3MF 建模的矢量母版预览" hidden><div id="flatEmpty" class="image-empty"><span class="empty-symbol" aria-hidden="true">03</span><span>云端识别后显示</span></div></div>
             <p id="vectorMeta" class="image-meta">与 3MF 使用同一份矢量分区</p>
           </figure>
         </div>
@@ -133,11 +133,11 @@
         </div>
       </section>
 
-      <div id="statusBox" class="status-box" data-state="idle" role="status" aria-live="polite" aria-atomic="true"><span id="statusSpinner" class="spinner" hidden aria-hidden="true"></span><span id="status">等待上传 Logo。无需 API Key 也可以使用本地识别。</span></div>
+      <div id="statusBox" class="status-box" data-state="idle" role="status" aria-live="polite" aria-atomic="true"><span id="statusSpinner" class="spinner" hidden aria-hidden="true"></span><span id="status">等待上传 Logo。无需 API Key 也可以使用云端识别。</span></div>
 
       <section class="panel model-panel">
         <div class="panel-title"><div><p class="eyebrow">PRINT PREVIEW</p><h2>三维模型预览</h2></div><div class="segmented" role="group" aria-label="模型查看方式"><button id="assembly" type="button" aria-pressed="true">成品装配</button><button id="plates" type="button" aria-pressed="false">双盘排版</button></div></div>
-        <div class="viewer-stage"><canvas id="c" width="1000" height="650" aria-label="可拖动旋转的三维模型"></canvas><div id="viewerEmpty" class="viewer-empty"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="m24 5 17 10v18L24 43 7 33V15L24 5Zm0 20L7 15m17 10 17-10M24 25v18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><strong>模型将在这里显示</strong><span>完成本地识别后，点击「生成 3MF 模型」。</span></div></div>
+        <div class="viewer-stage"><canvas id="c" width="1000" height="650" aria-label="可拖动旋转的三维模型"></canvas><div id="viewerEmpty" class="viewer-empty"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="m24 5 17 10v18L24 43 7 33V15L24 5Zm0 20L7 15m17 10 17-10M24 25v18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><strong>模型将在这里显示</strong><span>完成云端识别后，点击「Blender 建模 · 生成 3MF」。</span></div></div>
         <div class="viewer-footer"><span id="modelMeta" class="help">拖动旋转 · 装配和双盘视图为位置示意</span><button id="save" class="button primary" type="button" disabled>下载 3MF</button></div>
         <p class="model-note">标准件与打印模板沿用历史版本。下载后请在切片软件中核对颜色、细节及装配。</p>
       </section>
@@ -148,6 +148,6 @@
       </details>
     </div>
   </main>
-  <footer class="page-footer"><span>Logo 打印工作站 · 团队自带 API Key</span><span>本地矢量化与 3MF 导出无需调用图像 API</span></footer>
+  <footer class="page-footer"><span>Logo 打印工作站 · 团队自带 API Key</span><span>云端矢量化与 3MF 导出无需调用图像 API</span></footer>
 </body>
 </html>

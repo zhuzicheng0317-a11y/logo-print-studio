@@ -1,4 +1,4 @@
-"""Small local/team HTTP adapter. OpenAI credentials are request-scoped only."""
+"""Small local/team HTTP adapter. Provider credentials are request-scoped only."""
 import argparse
 import hmac
 import ipaddress
@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from master_store import MasterStore, MasterNotFound
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "10.1-byok"
+VERSION = "11.0-online"
 MAX_REQUEST = 20_000_000
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -52,7 +52,8 @@ class StudioServer(ThreadingHTTPServer):
         self.token = token
         self.public_origin = public_origin.rstrip("/")
         self.image_client_factory = image_client_factory
-        self.masters = MasterStore()
+        self.masters = MasterStore(capacity=int(os.getenv("STUDIO_MASTER_CAPACITY", "16")))
+        self.require_blender = os.getenv("STUDIO_BLENDER_REQUIRED", "1") != "0"
         self._active = set()
         self._active_lock = threading.RLock()
         if self.public_origin:
@@ -82,7 +83,7 @@ class StudioServer(ThreadingHTTPServer):
         with self._active_lock:
             if key in self._active:
                 raise RequestError("本页面已有同类任务正在执行，请等待结果。", 409, "task_in_progress")
-            if len(self._active) >= 4:
+            if len(self._active) >= int(os.getenv("STUDIO_MAX_TASKS", "4")):
                 raise RequestError("工作站正在处理其他任务，请稍后重试。", 503, "studio_busy")
             self._active.add(key)
         try:
@@ -97,7 +98,7 @@ class StudioServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "LogoPrintStudio/10.1"
+    server_version = "LogoPrintStudio/11.0"
     sys_version = ""
 
     def log_message(self, *args):
@@ -136,12 +137,18 @@ class Handler(BaseHTTPRequestHandler):
             self._host()
             if self.path == "/api/config":
                 from ai_image import SUPPORTED_MODELS, DEFAULT_MODEL
-                self._send({"version": VERSION, "models": SUPPORTED_MODELS,
+                from blender_interface import blender_available
+                from volcengine_image import VISION_MODEL, IMAGE_MODEL
+                self._send({"version": VERSION, "release": "11.9C", "backing_mode": "fixed_circle_template", "backing_reinforcement": True, "flat_assessment": True, "models": SUPPORTED_MODELS,
                             "default_model": DEFAULT_MODEL, "token_required": bool(self.server.token),
                             "mode": "team" if self.server.team else "local",
-                            "api_key_storage": "request_only", "master_ttl_seconds": self.server.masters.ttl})
+                            "blender_available": blender_available(), "blender_required": self.server.require_blender,
+                            "api_key_storage": "request_only", "providers": ["openai", "aliyun", "volcengine"], "volcengine_models": {"vision": VISION_MODEL, "image": IMAGE_MODEL}, "master_ttl_seconds": self.server.masters.ttl})
             elif self.path == "/health":
-                self._send({"status": "ok", "version": VERSION})
+                from blender_interface import blender_available
+                available = blender_available()
+                ready = available or not self.server.require_blender
+                self._send({"status": "ok" if ready else "unavailable", "version": VERSION, "release": "11.9C", "backing_mode": "fixed_circle_template", "blender_available": available, "blender_required": self.server.require_blender}, 200 if ready else 503)
             elif self.path in STATIC_FILES:
                 path, mime = STATIC_FILES[self.path]
                 self._send((ROOT / path).read_bytes(), content_type=mime)
@@ -186,26 +193,44 @@ class Handler(BaseHTTPRequestHandler):
             raise RequestError("JSON 请求无效。") from None
         if not isinstance(payload, dict):
             raise RequestError("请求必须是 JSON 对象。")
-        if any(k.lower() in ("api_key", "openai_api_key", "key") for k in payload):
+        if any(k.lower() in ("api_key", "openai_api_key", "ark_api_key", "dashscope_api_key", "key") for k in payload):
             raise RequestError("API Key 只能通过专用请求头传递。")
         return payload, session
 
     def do_POST(self):
         try:
-            if self.path not in {"/ai/check", "/ai/redesign", "/recognize", "/heritage", "/generate", "/search"}:
+            if self.path not in {"/ai/check", "/ai/redesign", "/ai/aliyun/check", "/ai/aliyun/redesign", "/ai/volcengine/check", "/ai/volcengine/redesign", "/recognize", "/heritage", "/generate", "/search", "/assess-flat"}:
                 raise RequestError("未知接口。", 404, "not_found")
             d, owner = self._payload()
             if self.path.startswith("/ai/"):
-                from ai_image import redesign, check_connection
-                # The key stays on this request stack, never on the server/client pool.
+                is_aliyun = self.path.startswith("/ai/aliyun/")
+                is_ark = self.path.startswith("/ai/volcengine/")
+                expected_key = "X-Ark-Key" if is_ark else "X-DashScope-Key" if is_aliyun else "X-OpenAI-Key"
+                if any(self.headers.get(h) for h in ("X-OpenAI-Key", "X-DashScope-Key", "X-Ark-Key") if h != expected_key):
+                    raise RequestError("API Key 与所选供应商不匹配。", 400, "unexpected_api_key")
+                # Each provider key remains request-scoped; never persist it.
                 with self.server.operation(owner, "ai"):
-                    fn = redesign if self.path == "/ai/redesign" else check_connection
-                    result = fn(d, api_key=self.headers.get("X-OpenAI-Key", ""),
-                                client_factory=self.server.image_client_factory)
+                    if is_ark:
+                        from volcengine_image import redesign, check_connection
+                        fn = redesign if self.path.endswith("/redesign") else check_connection
+                        result = fn(d, api_key=self.headers.get("X-Ark-Key", ""))
+                    elif is_aliyun:
+                        from aliyun_image import redesign, check_connection
+                        fn = redesign if self.path.endswith("/redesign") else check_connection
+                        result = fn(d, api_key=self.headers.get("X-DashScope-Key", ""))
+                    else:
+                        from ai_image import redesign, check_connection
+                        fn = redesign if self.path == "/ai/redesign" else check_connection
+                        result = fn(d, api_key=self.headers.get("X-OpenAI-Key", ""),
+                                    client_factory=self.server.image_client_factory)
             else:
-                if self.headers.get("X-OpenAI-Key"):
-                    raise RequestError("本地功能不需要 API Key，请刷新页面重试。", 400, "unexpected_api_key")
-                if self.path == "/search":
+                if any(self.headers.get(h) for h in ("X-OpenAI-Key", "X-DashScope-Key", "X-Ark-Key")):
+                    raise RequestError("矢量和建模功能不需要 API Key，请刷新页面重试。", 400, "unexpected_api_key")
+                if self.path == "/assess-flat":
+                    from flat_assessment import assess_flat
+                    with self.server.operation(owner, "geometry"):
+                        result = assess_flat(d)
+                elif self.path == "/search":
                     from assets9 import search
                     query = d.get("query", "")
                     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 120:
@@ -215,8 +240,11 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     from route9 import recognize_master, generate_master
                     with self.server.operation(owner, "geometry"):
-                        fn = generate_master if self.path == "/generate" else recognize_master
-                        result = fn(d, owner, self.server.masters)
+                        if self.path == "/generate":
+                            from blender_interface import build_and_validate
+                            result = generate_master(d, owner, self.server.masters, mesh_inspector=build_and_validate if self.server.require_blender else None)
+                        else:
+                            result = recognize_master(d, owner, self.server.masters)
             self._send(result)
         except RequestError as exc:
             self._send({"error": str(exc), "code": exc.code}, exc.status)
@@ -233,7 +261,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Geometry errors originate in local validation, never provider output.
                 self._send({"error": str(exc), "code": "geometry_validation_failed"}, 422)
             else:
-                self._send({"error": "任务未完成，请检查图片、参数和本地运行依赖后重试。", "code": "processing_failed"}, 500)
+                self._send({"error": "任务未完成，请检查图片、参数和云端运行依赖后重试。", "code": "processing_failed"}, 500)
 
 
 def create_server(host="127.0.0.1", port=8765, **options):
@@ -242,12 +270,13 @@ def create_server(host="127.0.0.1", port=8765, **options):
 
 def main():
     parser = argparse.ArgumentParser(description="Logo Print Studio — own-key image API and local 3MF")
-    parser.add_argument("--host", default=os.getenv("STUDIO_HOST", "127.0.0.1"))
-    parser.add_argument("--port", type=int, default=int(os.getenv("STUDIO_PORT", "8765")))
+    render = os.getenv("RENDER") == "true"
+    parser.add_argument("--host", default=os.getenv("STUDIO_HOST", "0.0.0.0" if render else "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.getenv("STUDIO_PORT", os.getenv("PORT", "10000") if render else "8765")))
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     server = create_server(args.host, args.port, token=os.getenv("STUDIO_TOKEN", ""),
-                           public_origin=os.getenv("STUDIO_PUBLIC_ORIGIN", ""))
+                           public_origin=os.getenv("STUDIO_PUBLIC_ORIGIN") or (os.getenv("RENDER_EXTERNAL_URL", "") if render else ""))
     url = server.public_origin or f"http://127.0.0.1:{server.server_address[1]}"
     print(f"Logo Print Studio {VERSION}: {url}/", flush=True)
     print("OpenAI Key: provided per request by each colleague; never loaded from environment.", flush=True)
@@ -263,3 +292,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

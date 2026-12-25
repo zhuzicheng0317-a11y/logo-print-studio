@@ -1,140 +1,48 @@
-# Logo 打印工作站 · Flat V10.1
+# Logo 打印工作站 · V11.4 云端 Blender
 
-团队自带 OpenAI API Key 版。每位同事在网页填写自己的 Key，完成 Logo 平面化设计后，使用保留的 Heritage / Potrace 本地引擎生成 SVG 和双盘 3MF。网站所有者不需要提供统一的 OpenAI Key。
+本版为 GPT 网页入口 + 云端 Blender 后端 + 团队自带 OpenAI、阿里云百炼或火山方舟 API Key 方案。保留原 Heritage/Potrace 矢量母版、白色封闭孔洞填充和 V1.6.6 B 标准件及双盘配置。普通使用者不需要安装本机软件。
 
-**完整程序、历史算法模块、原始标准件及打印模板都在本仓库中。** 不依赖 Render；GitHub 用于团队协作和版本管理。
+- [部署与协作说明](DEPLOY_CLOUD.md)
+- [历史 V10.1 文档](README_V10.1.md)
+- [GPT 网站](https://logo-print-studio.forgivingdell32.chatgpt.site)
+- [实际回归验证](test-report/report.json)
 
-## 同事怎么用
+后台只接收确认设计的共享矢量几何数据，真实 Blender 无界面创建和验证模型网格，再输出彩色 3MF。未接通一台真实云端服务器之前，网站不能生成新 3MF。生图 Key 每次由每位同事自己提供；不需要管理员的 Key。
 
-1. 启动工作站，打开页面，上传 PNG、JPEG 或 WebP。
-2. 如需 AI 平面化，在「自己的 API」中填写个人或公司分配给自己的 OpenAI API Key，选择模型。可以先点击「检查连接」。检查仅查询模型可见性，不生成图片，不代表生图权限或余额已经验证。
-3. 点击「AI 平面化」。本次图像编辑通过 OpenAI 官方 Images API 发出，费用计入该 Key 所属项目。生成失败不会自动重复计费调用。
-4. 核对文字、比例和色块，确认设计。也可选择直接使用原图，跳过 AI。
-5. 设置尺寸、主体色数和白色填充方式，生成二维矢量预览。默认保留封闭孔洞白色填充。
-6. 生成模型并下载 SVG、2048 像素长边预览、3MF。二维母版及 3MF 使用同一份最终表层几何数据。
+当前线上后端通过 Render 的既有 Docker 服务部署。也可自行部署到具备 Docker/HTTPS/Blender 的服务器；普通使用者无需安装本地组件。公开入口使用 site-proxy 内的前端和网关，根目录历史本机入口保留。
 
-没有 Key 也可以使用本地识别、SVG 和 3MF。只填写 ChatGPT 账号或拥有 ChatGPT 订阅不能代替这里的 API Key。
 
-## 启动方式
+## V11.4 新增火山方舟双模型
 
-### 方式一：Docker Desktop / Linux Docker
+在公开工作站选择“火山方舟 · 豆包双模型”，填写个人火山方舟 API Key（中国大陆北京），需开通两个模型：
 
-在项目目录运行：
+- 视觉理解：`doubao-seed-2-1-pro-260915`，Responses API。
+- 平面重绘：`doubao-seedream-5-5-261028`，Image Generation API，2K PNG、纯白背景提示、无水印。
 
-```sh
-docker compose up --build
-```
+先分析原始图像的形状、文字、固有色、封闭孔洞、光影和细节；结构化描述仅作为重绘参考，不执行模型生成的代码。第二步仍使用原始图片作为造型依据。双阶段任一失败均不生成新设计证明，不自动重试或跨供应商回退。模型列表检查不生图，不代表账户具备实际推理权限。生成设计需人工确认，随后云端建模不再调用付费 API。Key 经 HTTPS 后端转发，应用不持久保存；服务商自身的数据处理规则以其条款为准。
 
-打开 **http://localhost:8765**。容器安装 Cairo 和 Potrace，不需要在 Windows 手动配置 DLL；端口仅发布到本机。这个配置是本地工作站入口，不是已经发布的团队公网网址。
+- [方舟 API 快速开始](https://docs.volcengine.com/docs/ark/quick-start?lang=zh)
+- [图片 API](https://docs.volcengine.com/docs/ark/image-generation-api?lang=zh)
+- `node site-proxy/build.mjs` 生成可部署网关；`node site-proxy/test-gateway.mjs`、`node site-proxy/test-ui.mjs`、`python -m unittest test_volcengine_image test_aliyun_image` 运行无费用模拟测试。
+- 本版没有真实个人 Key，模拟测试不是线上付费生图质量验证。
 
-停止：
+## V11.5 自动扁平化分流（公开入口）
 
-```sh
-docker compose down
-```
+上传图片后，服务端本地评估有效分辨率、稳定色块、非边缘连续颜色变化及透明度。清晰平面设计直接使用原图，无需输入 API Key；渐变、反光、复杂纹理或无法可靠判断时保留 AI 重绘流程。用户仍可主动重绘。自动判断不修改原始图片、不调用生图 API；仅对服务端判断通过且与原图内容及会话绑定的证明允许直接建模。人工确认、共享矢量母版、几何质量拦截及 Blender/3MF 输出仍保留。此机制是保守的图像质量启发式，而非语义识别，复杂图案可能需要人工判断。
 
-### 方式二：Python 本地运行
+## V11.6 白色背板局部加固
 
-建议 Python 3.12，依赖版本记录在 `requirements.txt`。Windows 运行 `start.bat`；macOS / Linux 运行 `./start.sh`。脚本创建项目自己的虚拟环境，不向全局 Python 安装依赖。
+保留 V11.5 的原图直用/AI 重绘分流、颜色母版、V1.6.6 B 双盘和标准榫头。仅修改背板 XY 几何：沿已有连接路径将名义桥宽 2.3 mm 提升至 3.2 mm（四个及以上主体岛或三个及以上真实孔洞为 3.6 mm），以 1.8 mm 直径的形态学检测识别薄弱长颈及孔边，局部额外扩宽最多约 0.6 mm/边；保留原背板、正面颜色轮廓、3.6 mm 背板厚度及榫头尺寸。对已有真实封闭孔洞保留中心开口，不使用全局凸包。受形状及边缘裁剪约束，名义桥宽不是每处实际最小壁厚保证。若加固网格失败，回退原版并提示用户检查。几何水密不等于实物强度，实际打印需检查切片和试印。
 
-系统还需要 **Potrace 动态库和 Cairo**。Debian / Ubuntu 可安装 `libpotrace0`、`libcairo2`；Windows 如果已有兼容的 Potrace DLL，可通过 `POTRACE_LIBRARY` 指定绝对路径，Cairo 动态库需在系统可发现的位置。Windows 未配置这些库时，建议使用 Docker 方式。
 
-也可手动执行：
+## V11.8 整体左右对称实心背板（历史保留）
 
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python scripts/doctor.py
-.venv/bin/python app.py --no-browser
-```
+保留 V11.5 自动平面判断、OpenAI / 阿里云百炼 / 火山方舟双模型、自有 Key、冻结矢量母版、色块边界与几何质量拦截、Blender 校验、标准花盆/土盖/枝干及 V1.6.6 B 打印配置。只替换白色背板 XY 几何；以前的 backing_reinforce.py（V11.6）及 backing_envelope_v117.py（V11.7）保留供历史回归。
 
-默认 Python 入口是 **http://127.0.0.1:8765**。`doctor.py` 检查依赖和标准件，不检查或调用任何 API Key。
+以完整正面图文的外接范围中心为镜像轴，包络两侧的全部图形，约 0.9 mm 外扩，按整体跨度执行形态闭合，将封闭负空间及部件间隙填成一块白板，几何镜像约束、内部零贯穿孔。非对称商标与文字的正面网格不强行镜像。背板厚 3.6 mm，安装榫沿中心轴布置，保留宽 2.2 mm、露出 3.0 mm、高 2.2 mm 的尺寸；随背板底部调整位置。正面最大边长设置不含外扩及榫头。正面白色处理仅影响面层分色，白色基板始终实心。若对称、覆盖、单一实体或水密校验失败，阻止导出，不静默回退至镂空旧背板。
 
-## 多人使用与 Key 处理
+本地几何与 Blender 验证不等同于实体打印强度、切片走线或视觉效果保证。真实复杂 Logo 建议检查切片并试印。
 
-- Key 只保存在当前网页输入框/页面内存中。刷新页面或点击清除后需要重新填写；程序不使用 localStorage、sessionStorage、Cookie、数据库或文件保存 Key。
-- 只有「检查连接」和「AI 平面化」发送 Key。请求先到本工作站后台，由后台发送给固定的 OpenAI 官方 HTTPS 接口。**因此只在自己运行或公司信任的工作站上填写 Key。**
-- 每次请求使用独立 SDK 客户端；不改变服务器环境变量，不使用站长的默认 Key，不继承站长的组织或项目选择。不同同事的请求互不覆盖。
-- 没有任意第三方 API 地址输入框；程序不跟随上游重定向。服务器需要能直接访问 `api.openai.com`；当前适配器不自动读取系统代理环境变量。
-- API 错误转成固定中文提示，不回显上游原始错误。本站不记录请求体或请求头；部署时也不要让反向代理记录这些敏感内容。
-- 本地 SVG 母版在服务端内存中按页面会话隔离，保存约 30 分钟，每页最多 3 份、全站最多 16 份。过期、刷新页面或重启服务后需要重新识别。
-- 「工作站访问令牌」只用于公司站点访问，与 OpenAI API Key 是两个不同字段。
+## V11.9C 正圆形实心背板（正式生产默认）
 
-程序没有实现第三方「GPT 账号登录」。如果后续放入你创建的「logo打印」Studio，需由该平台或公司网关处理用户登录和访问权限；不能把聊天账号会话当作 OpenAI API Key。
-
-已核实的 ChatGPT Sites 托管入口支持静态页面或 Cloudflare Worker ES module，不能原样运行本项目的 CPython、Potrace/Cairo 动态库及本机进程。Sites 可以承担 ChatGPT 登录与网站界面，完整建模后台仍需部署到可运行 Python/容器的公司电脑或服务器，再经 HTTPS 接入。仓库准备完成不等于这个在线运行环境已经建立。
-
-## 集中部署给同事
-
-可让同事各自在本机运行，或由公司部署一个有 HTTPS 的工作站。集中部署时：
-
-- Python 服务默认继续监听 `127.0.0.1`，由公司 HTTPS 网关转发。
-- 设置 `STUDIO_PUBLIC_ORIGIN` 为实际来源，例如 `https://logo.example.com`；设置独立的、至少 16 位随机 `STUDIO_TOKEN`。
-- 公司网关可进一步接入现有 SSO；本项目自带的是访问令牌，不是多角色账户管理。
-- 网关保留原始 Host，允许 20 MB 请求体，图像生成响应超时至少 210 秒。示例见 `deploy/Caddyfile.example`。
-- 不需要配置 `OPENAI_API_KEY`。程序有意忽略它，避免集中站误用网站所有者的额度。
-
-`.env.example` 仅为配置说明，Python 不会自动读取它。将站点设置注入进程环境或部署服务配置即可。示例域名不是已经部署的网址。
-
-## 本次集成修复
-
-- 增加同事自带 Key、模型选择、连接检查、清除、脱敏错误以及零自动付费重试。
-- AI 输出需要人工确认；换图、换参数或重新生成设计时，旧预览和下载立即失效，防止导出上一张 Logo。
-- 修正「已确认 AI 图」被无条件强制凸包填充的问题。默认执行自动白填充，强制外轮廓填充只作为高级选项。
-- 先统一色块平面边界，再冻结实际表层网格；SVG 从这份网格的顶面生成，导出只调整 Z 高度。3MF 内写入 SVG 母版 SHA-256 以供追溯。
-- 统一边界使用完整浮点精度输出，不再对每个色块在序列化时独立截断坐标。
-- 微小色块孔洞若与其外轮廓仅点接触，会形成非流形挤出边；仅在不改变整体轮廓、孔面积不超过 0.02 mm² 且不超过宿主区域 0.5% 时，执行一次共享区域转色修复并记录面积。较大点接触孔、主体真实孔洞和超限改动会阻止导出，不进行单色块独立圆滑回退。
-- 修复历史模板的耗材列表长度：按实际颜色数量同步普通耗材字段、喷头变体字段及耗材索引，保留前三个标准件的材料设置。
-- 原始 `template.3mf`、`standard171.3mf`、`reference.3mf`、两个 STL 标准件保持原始 SHA-256。旧 `legacy/`、`v8_experiments/` 和本地资产库一并保留。
-
-## 打印与识别边界
-
-当前默认最大边长 30.83 mm（可调 15–80 mm），白背板 3.6 mm，表层默认 0.6 mm，主体最多 3 色、白色另计。完整花盆、土盖、枝干和插接结构沿用历史模型。标准件盘按对象打印，Logo 盘按层打印。
-
-保留的模板包含 Bambu Lab P2S、0.2 mm 喷嘴/线宽、0.1 mm 层高及 Arachne 设置。**这是模板原有配置，不代表已经确认你的具体打印机。** 在切片器中选择实际机器并检查装配、材料和逐件打印间距。
-
-本次是网站/API/矢量母版整合；没有新增品牌名称专用建模分支。原始输入不会静默缩到 600 像素；超过处理上限时明确拒绝：12 MiB 文件、2000 万像素或单边 8192 像素。2048 预览是从最终几何渲染，不是把低清截图简单放大后作为模型。
-
-复杂文字和低清图仍应人工检查。现有相似度资产库、历史平面化算法与试验模块不等同于对所有 Logo 的正确性保证。原模板的 `filament_dev_*` 干燥设备配置缺少分组信息，本次原样保留，未验证该组设备配置。
-
-## 实际测试与复现
-
-全部测试不需要真实 API Key：
-
-```sh
-python -m unittest discover -s tests -p 'test_*.py' -v
-python scripts/regression.py --output results/regression
-```
-
-回归包括两张以前已通过的平面图，以及四色圆、封闭/开放负空间、触及图片边缘和类文字细笔画等通用样本；检查实际 SVG、表层网格、3MF 解包/重新读入、双盘设置及标准件哈希。详细本轮结果见 `reports/`。
-
-浏览器端到端脚本：
-
-```sh
-python -m pip install -r requirements-dev.txt
-python -m playwright install chromium
-python app.py --no-browser
-# 另一个终端，按脚本帮助运行
-python scripts/test_browser.py --help
-```
-
-浏览器中的 AI 响应使用明确的模拟路由；本地矢量化和 3MF 由真实程序执行。没有在本轮测试中调用付费图像服务，也没有实际切片或实物打印。CI 工作流以相同原则验证，不需要配置任何 OpenAI Secrets。
-
-## 官方接口依据
-
-- [OpenAI Python Images edit](https://developers.openai.com/api/reference/python/resources/images/methods/edit)
-- [OpenAI API Key 安全说明](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety)
-- [Bambu Studio 耗材选项](https://github.com/bambulab/BambuStudio/blob/master/src/libslic3r/Preset.cpp)
-- [Bambu Studio 喷头变体参数](https://github.com/bambulab/BambuStudio/blob/master/src/libslic3r/PrintConfig.cpp)
-
-## 团队继续开发
-
-同事获得仓库权限后，拉取代码 → 新建分支 → 修改和测试 → 提交 Pull Request → 合并。具体约定见 `CONTRIBUTING.md`。仓库不包含真实 API Key；不要把 Key、`.env` 或客户上传内容加入 Git。
-
-## 固定网站团队版
-
-网站：https://logo-print-studio.forgivingdell32.chatgpt.site
-
-团队同事下载 Windows/Mac 合并包后，完整解压，按平台 README 安装原生库和 Python，再双击启动文件。网页通过一个受控的跨窗口制作单协议连接本机；本机 API 不开放跨域。生成的 SVG、PNG、3MF 可回传网站。手动制作单导入是备用流程。密钥只在本机当前页面填写，不进入制作单、网站或 GitHub。
-
-修改团队网页请编辑 `website/`；本机 UI 在 `index.html`、`static/`。共享协议由 `static/project-contract.mjs` 定义。发布前运行 `python scripts/package_team.py --zip /path/logo-print-studio-windows-mac.zip --site /path/dist`。默认固定端口 8765。Native dependencies required: Windows MSYS2 UCRT64 Cairo/Potrace, macOS Homebrew Cairo/Potrace. 不依赖 Render。
+仅替换白色背板：以完整图文外接框中心为圆心，保留原正面比例和所有冻结色块；至少 0.90 mm 白边，直径向上取整至整毫米，内部实心无贯穿孔。3.6 mm 白板、2.2 × 3 mm 榫头、2.2 mm 榫头厚度、原表层高度选项及 V1.6.6 B 打印模板不变。原 V11.8 对称随形背板实现保存在 backing_envelope_v118.py；运行默认不回退到随形背板。

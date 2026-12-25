@@ -1,12 +1,25 @@
 services:
   logo-print:
     build: .
-    ports:
-      - "127.0.0.1:8765:8765"
+    expose: ["8765"]
     environment:
       STUDIO_HOST: 0.0.0.0
       STUDIO_PORT: "8765"
-      STUDIO_PUBLIC_ORIGIN: http://localhost:8765
+      STUDIO_PUBLIC_ORIGIN: https://${STUDIO_DOMAIN:?set STUDIO_DOMAIN}
+      STUDIO_TOKEN: ${STUDIO_TOKEN:?set a long random STUDIO_TOKEN}
+      STUDIO_BLENDER_REQUIRED: "1"
       LOGO_NO_BROWSER: "1"
     restart: unless-stopped
-    # API keys are supplied per request in the UI, never configured here.
+  https:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment:
+      STUDIO_DOMAIN: ${STUDIO_DOMAIN:?set STUDIO_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+volumes:
+  caddy_data:
+  caddy_config:

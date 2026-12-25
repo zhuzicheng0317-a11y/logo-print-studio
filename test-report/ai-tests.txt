@@ -1,0 +1,23 @@
+test_bad_base64_svg_gif_and_url_are_rejected (test_ai_image.ImageInputTests.test_bad_base64_svg_gif_and_url_are_rejected) ... ok
+test_exif_orientation_is_applied_without_resize (test_ai_image.ImageInputTests.test_exif_orientation_is_applied_without_resize) ... ok
+test_png_jpeg_webp_are_decoded (test_ai_image.ImageInputTests.test_png_jpeg_webp_are_decoded) ... ok
+test_size_limits_reject_instead_of_downsampling (test_ai_image.ImageInputTests.test_size_limits_reject_instead_of_downsampling) ... ok
+test_concurrent_keys_use_separate_clients (test_ai_image.ImagesAdapterTests.test_concurrent_keys_use_separate_clients) ... ok
+test_connection_error_is_sanitized (test_ai_image.ImagesAdapterTests.test_connection_error_is_sanitized) ... ok
+test_edit_contract_and_original_resolution (test_ai_image.ImagesAdapterTests.test_edit_contract_and_original_resolution) ... ok
+test_invalid_local_inputs_do_not_reach_provider (test_ai_image.ImagesAdapterTests.test_invalid_local_inputs_do_not_reach_provider) ... ok
+test_invalid_provider_image_is_not_forwarded (test_ai_image.ImagesAdapterTests.test_invalid_provider_image_is_not_forwarded) ... ok
+test_keys_and_endpoint_never_fall_back_to_environment (test_ai_image.ImagesAdapterTests.test_keys_and_endpoint_never_fall_back_to_environment) ... ok
+test_model_visibility_check_never_generates (test_ai_image.ImagesAdapterTests.test_model_visibility_check_never_generates) ... ok
+test_opaque_output_is_flagged_without_paid_retry (test_ai_image.ImagesAdapterTests.test_opaque_output_is_flagged_without_paid_retry) ... ok
+test_provider_errors_are_sanitized_and_clients_closed (test_ai_image.ImagesAdapterTests.test_provider_errors_are_sanitized_and_clients_closed) ... ok
+test_returned_model_only_allows_selected_model_or_snapshot (test_ai_image.ImagesAdapterTests.test_returned_model_only_allows_selected_model_or_snapshot) ... ok
+test_timeout_does_not_retry (test_ai_image.ImagesAdapterTests.test_timeout_does_not_retry) ... ok
+test_real_sdk_error_and_debug_logs_do_not_expose_key (test_ai_image.RealSDKIsolationTests.test_real_sdk_error_and_debug_logs_do_not_expose_key) ... ok
+test_real_sdk_omits_server_org_project_and_uses_request_key (test_ai_image.RealSDKIsolationTests.test_real_sdk_omits_server_org_project_and_uses_request_key) ... ok
+test_real_sdk_redirect_is_not_followed (test_ai_image.RealSDKIsolationTests.test_real_sdk_redirect_is_not_followed) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 1.018s
+
+OK

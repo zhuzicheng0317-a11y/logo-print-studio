@@ -1,0 +1,13 @@
+test_check_and_redesign_use_only_current_users_key (test_http.HttpTests.test_check_and_redesign_use_only_current_users_key) ... ok
+test_config_has_no_credentials (test_http.HttpTests.test_config_has_no_credentials) ... ok
+test_local_endpoints_reject_keys_and_export_rejects_new_geometry (test_http.HttpTests.test_local_endpoints_reject_keys_and_export_rejects_new_geometry) ... ok
+test_missing_key_and_provider_errors_are_safe (test_http.HttpTests.test_missing_key_and_provider_errors_are_safe) ... ok
+test_no_key_needed_for_local_master_and_export (test_http.HttpTests.test_no_key_needed_for_local_master_and_export) ... ok
+test_only_explicit_static_files_are_served (test_http.HttpTests.test_only_explicit_static_files_are_served) ... ok
+test_public_host_requires_https_and_workstation_token (test_http.HttpTests.test_public_host_requires_https_and_workstation_token) ... ok
+test_workstation_auth_origin_host_and_content_type (test_http.HttpTests.test_workstation_auth_origin_host_and_content_type) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 5.943s
+
+OK

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Logo 打印工作站 · Flat V11 · 云端 Blender</title>
+  <title>Logo 打印工作站 · V11.8 · 对称实心背板</title>
   <link rel="stylesheet" href="/static/styles.css">
   <script type="module" src="/static/app.js"></script>
 </head>
@@ -14,7 +14,7 @@
       <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
       <span><strong>Logo 打印工作站</strong><small>LOGO PRINT STUDIO</small></span>
     </a>
-    <div class="header-meta"><span class="version">Flat V11 · 云端 Blender</span><span class="local-note">设计 · 矢量 · 打印</span></div>
+    <div class="header-meta"><span class="version">V11.8 · 对称实心背板</span><span class="local-note">设计 · 矢量 · 打印</span></div>
   </header>
 
   <main class="workspace">
@@ -67,16 +67,16 @@
       <section class="panel">
         <div class="section-heading"><span class="step">03</span><h2>打印设置</h2></div>
         <div class="field-row">
-          <label class="field">Logo 最大边长 <span class="unit">mm</span><input id="width" type="number" min="15" max="80" step="0.01" value="30.83" data-geometry data-lock></label>
+          <label class="field">Logo 正面最大边长 <span class="unit">mm</span><input id="width" type="number" min="15" max="80" step="0.01" value="30.83" data-geometry data-lock></label>
           <label class="field">主体颜色数<select id="colors" data-geometry data-lock><option value="1">1 色</option><option value="2">2 色</option><option value="3" selected>3 色</option></select></label>
         </div>
         <div class="field-row">
           <label class="field">表层层数<select id="layers" data-geometry data-lock><option value="3">3 层 · 0.3 mm</option><option value="4">4 层 · 0.4 mm</option><option value="5">5 层 · 0.5 mm</option><option value="6" selected>6 层 · 0.6 mm</option><option value="7">7 层 · 0.7 mm</option><option value="8">8 层 · 0.8 mm</option></select></label>
         </div>
-        <p class="help">主体颜色数不含自动白色区域。背板厚度沿用 3.6 mm。</p>
+        <p class="help">主体颜色数不含自动白色区域。背板厚 3.6 mm，自动沿整体图文外轮廓生成左右对称的实心白板，成品外尺寸会增加。</p>
         <label class="check-label"><input id="remove" type="checkbox" checked data-geometry data-lock><span>去除纯色背景</span></label>
-        <label class="field">白色区域处理<select id="fillWhite" data-geometry data-lock><option value="auto" selected>自动填充封闭孔洞</option><option value="off">保留镂空</option></select></label>
-        <p id="fillHelp" class="help">自动模式用白色填充封闭孔洞，开放的外部空隙继续保留。</p>
+        <label class="field">正面白色区域处理<select id="fillWhite" data-geometry data-lock><option value="auto" selected>自动填充封闭孔洞</option><option value="off">保留正面负空间</option></select></label>
+        <p id="fillHelp" class="help">自动模式识别正面封闭白色区。无论此设置如何，背板均为左右对称的实心白色整体，负空间显示为底板色。</p>
         <button id="recognize" class="button secondary full" type="button" disabled>云端识别 · 预览矢量</button>
         <button id="go" class="button primary full" type="button" disabled>Blender 建模 · 生成 3MF</button>
         <p class="help">模型使用已生成的矢量母版。修改参数后会重新建立母版。</p>

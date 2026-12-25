@@ -80,22 +80,11 @@ def prepare(im,width=30.83,k=3,remove=True,fill_white='auto'):
 def build(im,width=30.83,k=3,remove=True,thickness=.6,fill_white='auto'):
  return build_geometry(*prepare(im,width,k,remove,fill_white),width=width,thickness=thickness)
 def build_geometry(g,r,c,w,width=30.83,thickness=.6,surface_meshes=None):
- from backing_reinforce import backing_footprints
+ from backing_envelope import backing_footprints
  low,base,backing_report=backing_footprints(g)
- try:
-  m=layered([low,base],[0,2.2,3.6])
-  if not m.is_volume or len(m.split())!=1:
-   raise ValueError("背板不是单一实体")
- except ValueError:
-  if not backing_report["applied"]:
-   raise
-  # Preserve the proven geometry if a new reinforcement introduces an
-  # invalid solid. Report the rollback visibly; never silently weaken it.
-  low,base,legacy_report=backing_footprints(g,reinforce=False)
-  m=layered([low,base],[0,2.2,3.6])
-  if not m.is_volume or len(m.split())!=1:
-   raise ValueError("原版背板也未通过单一水密实体检查。")
-  backing_report={**legacy_report,"mode":"legacy_fallback","warning":"自动加固轮廓未通过网格检验，已回退原版背板；请检查薄弱连接。"}
+ m=layered([low,base],[0,2.2,3.6])
+ if not m.is_volume or len(m.split())!=1:
+  raise ValueError("整体实心背板未通过水密及连通性检查，已阻止导出。")
  meshes=[('Logo backing','#F2F2E8',m)]
  for i,q in r.items():
   if q.is_empty or q.area<1e-8:continue

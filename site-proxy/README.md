@@ -9,3 +9,5 @@ ChatGPT Sites 内发布 `dist/server/index.js`（对应 index.mjs），配置既
 火山方舟：Seed 2.1 Pro 分析，Seedream 5.5 2K PNG 重绘。只在后端宣告支持时启用选项；一套 Key，分别计费；失败不自动重试。
 
 编辑 assets/ 与 gateway.mjs 后运行 `node site-proxy/build.mjs`；运行 `node site-proxy/test-ui.mjs` 完成模拟页面流程检查。
+
+V11.8：生产默认整体左右对称实心背板。正面分色选项不改变背板实心策略。网关路由、签名、匿名会话隔离及自有 API Key 流程保持不变。

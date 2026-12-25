@@ -405,8 +405,8 @@ for (const control of document.querySelectorAll('[data-geometry]')) {
     $('fillHelp').textContent = $('forceFill').checked
       ? '当前已启用高级设置中的强制填充，请核对外部凹口。'
       : ($('fillWhite').value === 'auto'
-        ? '自动模式用白色填充封闭孔洞，开放的外部空隙继续保留。'
-        : '保留镂空区域。背板仍会按历史算法连接图形。');
+        ? '自动模式识别正面封闭白色区；白色背板始终为左右对称的实心整体。'
+        : '保留正面负空间，不额外识别白色面层；实心白色背板仍填满内部，不形成贯穿孔。');
   });
 }
 
@@ -435,7 +435,7 @@ $('go').addEventListener('click', () => runTask('正在准备矢量母版…', a
   const size = Number.isFinite(width) && Number.isFinite(height) ? `${width.toFixed(2)} × ${height.toFixed(2)} mm` : '模型已生成';
   $('modelMeta').textContent = `${size} · 色层 ${(layers * .1).toFixed(1)} mm · 拖动旋转`;
   setReport({...master.report, ...result.report});
-  setStatus('Blender 网格检查通过，3MF 已生成，可下载。请在切片软件中核对模型细节和颜色。');
+  setStatus(result.report?.backing_reinforcement?.mode === 'symmetric_solid_outer_envelope' ? 'Blender 检查通过：左右对称实心白板、内部无贯穿孔，3MF 可下载。请核对正面颜色及成品外尺寸。' : 'Blender 网格检查通过，3MF 已生成，可下载。请在切片软件中核对模型细节和颜色。');
   if (state.projectId) {
     window.dispatchEvent(new CustomEvent('logo-exported',{detail:{
       projectId:state.projectId,

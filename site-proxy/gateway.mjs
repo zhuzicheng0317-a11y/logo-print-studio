@@ -1,5 +1,5 @@
 // Fixed destinations, visitor/session isolation and no persisted credentials.
-const API_POST = new Set(['/ai/check','/ai/redesign','/ai/aliyun/check','/ai/aliyun/redesign','/ai/volcengine/check','/ai/volcengine/redesign','/recognize','/generate']);
+const API_POST = new Set(['/ai/check','/ai/redesign','/ai/aliyun/check','/ai/aliyun/redesign','/ai/volcengine/check','/ai/volcengine/redesign','/recognize','/generate','/assess-flat']);
 const API_GET = new Set(['/api/config','/health']);
 const MAX_REQUEST = 20_000_000;
 const SEC = {'Cache-Control':'no-store','Pragma':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
@@ -17,7 +17,7 @@ async function scopedSession(user, session) {
   const hex=[...digest].map(x=>x.toString(16).padStart(2,'0')).join('');
   return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
 }
-// Attest only images returned by the actual AI route, scoped to this visitor and page.
+// Attest AI results or original images verified by the server flatness assessment.
 const encoder = new TextEncoder();
 const toHex = bytes => [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
 async function proofInput(scope,kind,value) {
@@ -76,16 +76,24 @@ export function createGateway(assets, upstreamFetch=fetch) {
         if (path==='/recognize') {
           if (payload.design_approved!==true||payload.asset_id||
               !await verifyProof(env,scope,'design',payload.image,payload.design_proof))
-            return json(400,{error:'请先用所选 AI 图像服务生成并确认平面设计。',code:'gpt_design_required'});
+            return json(400,{error:'请先自动判断原图或生成并确认 AI 平面设计。',code:'gpt_design_required'});
           delete payload.design_proof;
           delete payload.asset_id;
         } else {
           if (!await verifyProof(env,scope,'master',payload.master_id,payload.master_proof))
-            return json(400,{error:'请先使用本次 AI 设计建立建模几何。',code:'gpt_master_required'});
+            return json(400,{error:'请先使用本次已确认的平面设计建立建模几何。',code:'gpt_master_required'});
           delete payload.master_proof;
         }
         body=JSON.stringify(payload);
       }
+    }
+    let assessedImage;
+    if(path==='/assess-flat') {
+      let payload;
+      try {payload=JSON.parse(new TextDecoder().decode(body));} catch {return json(400,{error:'请求格式无效。'});}
+      if(!payload||Object.keys(payload).length!==1||typeof payload.image!=='string'||!payload.image.startsWith('data:image/'))
+        return json(400,{error:'请选择原始图片。'});
+      assessedImage=payload.image;
     }
     try {
       const res=await upstreamFetch(origin+path,{method,headers,body,redirect:'manual'});
@@ -95,7 +103,15 @@ export function createGateway(assets, upstreamFetch=fetch) {
         const config=await res.json();
         if(config.version!=='11.0-online'||config.blender_required!==true) return json(503,{error:'云端版本或 Blender 配置不匹配。'});
         // Gateway owns the real service token; colleagues need only their own image key.
-        return json(200,{...config,token_required:false,mode:'public-byok',design_mode:'ai-image-only',providers:config.providers||['openai']});
+        return json(200,{...config,token_required:false,mode:'public-byok',design_mode:config.flat_assessment===true?'auto-flat-or-ai':'ai-image-only',providers:config.providers||['openai']});
+      }
+      if(path==='/assess-flat'&&res.ok) {
+        const result=await res.json();
+        if(!['flat','uncertain','ai_recommended'].includes(result.classification)||result.assessment_version!=='flat-v1')
+          return json(502,{error:'自动判断接口响应无效。'});
+        // Never accept a client verdict or sign an uncertain/complex result.
+        const {design_proof:ignored,...safe}=result;
+        return json(200,{...safe,...(result.classification==='flat'?{design_proof:await signProof(env,scope,'design',assessedImage)}:{})});
       }
       if((path==='/ai/redesign'||path==='/ai/aliyun/redesign'||path==='/ai/volcengine/redesign')&&res.ok) {
         const result=await res.json();

@@ -25,3 +25,7 @@
 - [图片 API](https://docs.volcengine.com/docs/ark/image-generation-api?lang=zh)
 - `node site-proxy/build.mjs` 生成可部署网关；`node site-proxy/test-gateway.mjs`、`node site-proxy/test-ui.mjs`、`python -m unittest test_volcengine_image test_aliyun_image` 运行无费用模拟测试。
 - 本版没有真实个人 Key，模拟测试不是线上付费生图质量验证。
+
+## V11.5 自动扁平化分流（公开入口）
+
+上传图片后，服务端本地评估有效分辨率、稳定色块、非边缘连续颜色变化及透明度。清晰平面设计直接使用原图，无需输入 API Key；渐变、反光、复杂纹理或无法可靠判断时保留 AI 重绘流程。用户仍可主动重绘。自动判断不修改原始图片、不调用生图 API；仅对服务端判断通过且与原图内容及会话绑定的证明允许直接建模。人工确认、共享矢量母版、几何质量拦截及 Blender/3MF 输出仍保留。此机制是保守的图像质量启发式，而非语义识别，复杂图案可能需要人工判断。

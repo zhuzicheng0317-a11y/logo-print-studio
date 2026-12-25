@@ -3,14 +3,15 @@ import {createGateway} from './gateway.mjs';
 const calls=[], env={BLENDER_ORIGIN:'https://cloud.example.org',BLENDER_GATEWAY_TOKEN:'mock-token-not-a-secret-123'};
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
 const master='mock-master';
-let failImage=false;
+let failImage=false, flatClass="flat";
 const gateway=createGateway({'/':{body:'test',type:'text/html'}},async (url,options)=>{
  calls.push({url,options});
  const path=new URL(url).pathname;
+ if(path==='/assess-flat')return Response.json({assessment_version:'flat-v1',classification:flatClass,uses_paid_api:false});
  if(path==='/ai/redesign')return failImage?Response.json({error:'模拟生图失败'},{status:429}):Response.json({image,model:'mock-image'});
  if(path==='/recognize')return Response.json({master_id:master,svg:'<svg/>',preview:image});
  if(path==='/generate')return Response.json({file:'UEsDBA==',meshes:[],report:{blender:{all_manifold:true}}});
- return Response.json({version:'11.0-online',blender_required:true,blender_available:true,token_required:true});
+ return Response.json({version:'11.0-online',flat_assessment:true,blender_required:true,blender_available:true,token_required:true});
 });
 const site='https://site.example.org', user='visitor-A', session='a6d92c94-0238-4aa7-b6bb-21899b283f77';
 const req=(p,method='GET',extra={},id=user,payload={})=>new Request(site+p,{method,headers:{'oai-authenticated-user-id':id,'Origin':site,'Content-Type':'application/json','X-Studio-Session':session,...extra},...(method==='POST'?{body:JSON.stringify(payload)}:{})});
@@ -18,7 +19,7 @@ const post=(p,payload={},extra={},id=user)=>gateway.fetch(req(p,'POST',extra,id,
 assert.equal((await gateway.fetch(req('/api/config'),{})).status,503);
 assert.equal((await gateway.fetch(new Request(site+'/'),env)).status,200);
 const config=await (await gateway.fetch(req('/api/config'),env)).json();
-assert.equal(config.token_required,false);assert.equal(config.design_mode,'ai-image-only');
+assert.equal(config.token_required,false);assert.equal(config.design_mode,'auto-flat-or-ai');
 assert.equal((await post('/ai/check',{}, {'Origin':'https://evil.test','X-OpenAI-Key':'fake'})).status,403);
 assert.equal((await post('/generate',{}, {'X-OpenAI-Key':'fake'})).status,400);
 assert.equal((await post('/search',{query:'test'})).status,404);
@@ -49,6 +50,22 @@ assert.equal((await post('/generate',gen,{},'visitor-B')).status,400);
 assert.equal((await post('/generate',{...gen,master_id:'wrong'})).status,400);
 const output=await(await post('/generate',gen)).json();
 assert.equal(output.report.blender.all_manifold,true);assert.equal(JSON.parse(calls.at(-1).options.body).master_proof,undefined);
+// Only successful server assessment confers an original-image proof.
+const assessed=await(await post('/assess-flat',{image})).json();
+assert.match(assessed.design_proof,/^[a-f0-9]{64}$/);
+assert.equal(calls.at(-1).options.headers.get('X-OpenAI-Key'),null);
+const direct={...payload,design_proof:assessed.design_proof};
+assert.equal((await post('/recognize',direct)).status,200);
+assert.equal((await post('/recognize',{...direct,image:image+'A'})).status,400);
+assert.equal((await post('/recognize',direct,{},'visitor-B')).status,400);
+for(const status of ['uncertain','ai_recommended']){
+ flatClass=status;
+ const r=await(await post('/assess-flat',{image})).json();
+ assert.equal(r.design_proof,undefined);
+}
+assert.equal((await post('/assess-flat',{image,classification:'flat'})).status,400);
+assert.equal((await post('/assess-flat',{image},{'X-OpenAI-Key':'fake'})).status,400);
+console.log('PASS: server classified flat original, no provider key, proof-bound original, complex/uncertain/forged verdict blocked');
 console.log('PASS: GPT-only route, failed-image block, original-image block, tamper/cross-user/cross-session block, authorized geometry and 3MF, secret scope');
 const before = calls.length;
 assert.equal((await gateway.fetch(req('/?sites_gate_view_id=test&source=chatgpt'),env)).status,200);

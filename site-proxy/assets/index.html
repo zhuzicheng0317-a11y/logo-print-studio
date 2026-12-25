@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Logo 打印工作站 · V11.4 · 三服务商</title>
+  <title>Logo 打印工作站 · V11.5 · 智能判断 · 三服务商</title>
   <link rel="stylesheet" href="/static/styles.css">
   <script type="module" src="/static/app.js"></script>
 </head>
@@ -14,7 +14,7 @@
       <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
       <span><strong>Logo 打印工作站</strong><small>LOGO PRINT STUDIO</small></span>
     </a>
-    <div class="header-meta"><span class="version">V11.4 · 三服务商</span><span class="local-note">AI 设计 · 云端建模 · 打印</span></div>
+    <div class="header-meta"><span class="version">V11.5 · 智能判断 · 三服务商</span><span class="local-note">AI 设计 · 云端建模 · 打印</span></div>
   </header>
 
   <main class="workspace">
@@ -27,15 +27,17 @@
           <span>PNG、JPG 或 WebP · 最大 12 MB</span>
           <input id="upload" type="file" accept="image/png,image/jpeg,image/webp" data-lock>
         </label>
-        <p id="fileInfo" class="file-info">原图只作为 AI 的设计参考，不直接进入建模。</p>
+        <p id="fileInfo" class="file-info">上传后自动判断是否可以直接使用原图。</p>
         <label class="field">导入历史制作单<input id="projectFile" type="file" accept=".json,application/json" data-lock></label>
         <p id="backendStatus" class="help" role="status">正在检查云端建模服务…</p>
       </section>
 
       <section class="panel">
-        <div class="section-heading"><span class="step">02</span><h2>AI 扁平化设计</h2><span class="tag">必需</span></div>
-        <p class="intro">使用 GPT Image 或阿里云千问重建原始 Logo，去除非设计性光影与反光，保留造型、文字与关键色块。所有图片都必须完成这一步。</p>
+        <div class="section-heading"><span class="step">02</span><h2>平面设计判断</h2></div>
+        <p class="intro">自动判断原图是否已扁平化。纯色平面 Logo 可直接使用，其他图像可按需使用 AI 重建。</p>
 
+        <p id="flatResult" class="help" role="status" aria-live="polite">上传图片后自动判断，不调用付费 API。</p>
+        <button id="assessFlat" type="button" class="button secondary full" disabled data-lock>重新判断原图</button>
         <details id="apiSettings" class="settings" open>
           <summary><span>接入自己的生图 API</span><span id="keyBadge" class="key-badge">未填写</span></summary>
           <div class="settings-body">
@@ -85,7 +87,7 @@
         <label class="field">白色区域处理<select id="fillWhite" data-geometry data-lock><option value="auto" selected>自动填充封闭孔洞</option><option value="off">保留镂空</option></select></label>
         <p id="fillHelp" class="help">自动模式用白色填充封闭孔洞，开放的外部空隙继续保留。</p>
         <button id="go" class="button primary full" type="button" disabled>Blender 建模 · 生成 3MF</button>
-        <p class="help">确认 AI 平面设计后才能生成 3MF；修改打印参数可直接重新建模，无需再次生图。</p>
+        <p class="help">确认原图或 AI 平面设计后才能生成 3MF；修改打印参数可直接重新建模，无需再次生图。</p>
       </section>
 
       <details class="panel advanced">
@@ -105,7 +107,7 @@
     <div class="results">
       <section class="panel comparison-panel">
         <div class="panel-title"><div><p class="eyebrow">DESIGN REVIEW</p><h2>确认设计，再生成模型</h2></div><span id="sourceBadge" class="source-badge">等待上传</span></div>
-        <p id="sourceHint" class="intro">上传原图后，使用所选 AI 模型重建设计，再确认用于建模。</p>
+        <p id="sourceHint" class="intro">上传后自动判断原图，必要时再使用 AI 生图。</p>
         <div class="comparison-grid">
           <figure id="originalCard" class="image-card">
             <figcaption><span>原始图片</span></figcaption>
@@ -113,7 +115,7 @@
             <p id="originalMeta" class="image-meta">原始造型参考</p>
           </figure>
           <figure id="designCard" class="image-card">
-            <figcaption><span>AI 平面设计</span><span id="designSource" class="source-label" hidden>当前来源</span></figcaption>
+            <figcaption><span id="designTitle">AI 平面设计</span><span id="designSource" class="source-label" hidden>当前来源</span></figcaption>
             <div class="image-stage checker"><img id="design" alt="AI 生成的平面 Logo 设计" hidden><div id="designEmpty" class="image-empty"><span class="empty-symbol" aria-hidden="true">02</span><span>等待 AI 生图</span></div></div>
             <p id="designMeta" class="image-meta">生成后请检查文字、造型和颜色</p>
           </figure>
@@ -124,7 +126,7 @@
           </figure>
         </div>
         <div id="designReview" class="design-review" hidden>
-          <label class="check-label"><input id="approved" type="checkbox" data-lock><span>我已检查 AI 设计中的文字、造型与颜色，确认用于建模。</span></label>
+          <label class="check-label"><input id="approved" type="checkbox" data-lock><span>我已检查平面设计中的文字、造型与颜色，确认用于建模。</span></label>
         </div>
         <div class="download-row">
           <button id="designSave" class="button secondary small" type="button" disabled>下载 AI 平面设计</button>
@@ -137,7 +139,7 @@
 
       <section class="panel model-panel">
         <div class="panel-title"><div><p class="eyebrow">PRINT PREVIEW</p><h2>三维模型预览</h2></div><div class="segmented" role="group" aria-label="模型查看方式"><button id="assembly" type="button" aria-pressed="true">成品装配</button><button id="plates" type="button" aria-pressed="false">双盘排版</button></div></div>
-        <div class="viewer-stage"><canvas id="c" width="1000" height="650" aria-label="可拖动旋转的三维模型"></canvas><div id="viewerEmpty" class="viewer-empty"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="m24 5 17 10v18L24 43 7 33V15L24 5Zm0 20L7 15m17 10 17-10M24 25v18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><strong>模型将在这里显示</strong><span>确认 AI 平面设计后，点击「Blender 建模 · 生成 3MF」。</span></div></div>
+        <div class="viewer-stage"><canvas id="c" width="1000" height="650" aria-label="可拖动旋转的三维模型"></canvas><div id="viewerEmpty" class="viewer-empty"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="m24 5 17 10v18L24 43 7 33V15L24 5Zm0 20L7 15m17 10 17-10M24 25v18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><strong>模型将在这里显示</strong><span>确认平面设计后，点击「Blender 建模 · 生成 3MF」。</span></div></div>
         <div class="viewer-footer"><span id="modelMeta" class="help">拖动旋转 · 装配和双盘视图为位置示意</span><button id="save" class="button primary" type="button" disabled>下载 3MF</button></div>
         <p class="model-note">标准件与打印模板沿用历史版本。下载后请在切片软件中核对颜色、细节及装配。</p>
       </section>

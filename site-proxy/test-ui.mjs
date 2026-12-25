@@ -14,11 +14,12 @@ globalThis.location=new URL('https://site.example.org/');
 globalThis.Image=class{constructor(){this.naturalWidth=32;this.naturalHeight=32;}set src(x){queueMicrotask(()=>this.onload?.())}};
 const original='data:image/png;base64,AAAA', design='data:image/png;base64,BBBB';
 const env={BLENDER_ORIGIN:'https://cloud.example.org',BLENDER_GATEWAY_TOKEN:'mock-token-not-a-secret-123'};
-let aiFail=true, calls=[];
+let aiFail=true, calls=[], flatClass='ai_recommended';
 const gateway=createGateway({},async(url,opt)=>{
  const route=new URL(url).pathname; const payload=opt.body?JSON.parse(typeof opt.body==='string'?opt.body:new TextDecoder().decode(opt.body)):{};
  calls.push({route,payload,hasKey:['X-OpenAI-Key','X-DashScope-Key','X-Ark-Key'].some(h=>opt.headers.has(h)),arkKey:opt.headers.has('X-Ark-Key')});
- if(route==='/api/config')return Response.json({version:'11.0-online',blender_required:true,blender_available:true,providers:['openai','aliyun','volcengine']});
+ if(route==='/api/config')return Response.json({version:'11.0-online',flat_assessment:true,blender_required:true,blender_available:true,providers:['openai','aliyun','volcengine']});
+ if(route==='/assess-flat')return Response.json({assessment_version:'flat-v1',classification:flatClass,reasons:['测试']});
  if(route==='/ai/redesign')return aiFail?Response.json({error:'模拟生图失败'},{status:429}):Response.json({image:design,model:'test'});
  if(route==='/ai/aliyun/check')return Response.json({ok:true,provider:'aliyun'});
  if(route==='/ai/aliyun/redesign')return Response.json({image:design,provider:'aliyun'});
@@ -67,3 +68,13 @@ elements.approved.checked=true;elements.approved.handlers.change();elements.clea
 assert(!elements.save.disabled);assert.equal(calls.at(-1).route,'/generate');assert(!calls.at(-1).hasKey);assert(!calls.at(-2).hasKey);
 elements.provider.value='openai';elements.provider.handlers.change();assert(elements.arkSettings.hidden);assert(!elements.quality.disabled);
 console.log('PASS: Ark UI selects fixed dual models, clears previous key, check and redesign use Ark header, review before mock 3MF, no key for geometry');
+
+// import flat original, explicitly approve, generate without any provider key.
+flatClass='flat';
+await app.importProject({format:'logo-print-project-v1',projectId:'b'.repeat(64),name:'flat.png',image:original,settings:{width:30.83,colors:1,layers:6,remove:true,fill_white:'auto'}});
+assert(elements.go.disabled);assert.match(elements.flatResult.textContent,/无需 API Key/);
+elements.approved.checked=true;elements.approved.handlers.change();assert(!elements.go.disabled);
+const start=calls.length;await elements.go.handlers.click();assert(!elements.save.disabled);
+assert.equal(calls[start].route,'/recognize');assert.equal(calls[start].payload.image,original);
+assert(calls.slice(start).every(c=>!c.hasKey&&!c.route.startsWith('/ai/')));
+console.log('PASS: direct original: user confirmation, no paid provider, unchanged original bytes, 3MF');

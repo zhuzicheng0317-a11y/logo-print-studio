@@ -139,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
                 from ai_image import SUPPORTED_MODELS, DEFAULT_MODEL
                 from blender_interface import blender_available
                 from volcengine_image import VISION_MODEL, IMAGE_MODEL
-                self._send({"version": VERSION, "release": "11.4", "models": SUPPORTED_MODELS,
+                self._send({"version": VERSION, "release": "11.5", "flat_assessment": True, "models": SUPPORTED_MODELS,
                             "default_model": DEFAULT_MODEL, "token_required": bool(self.server.token),
                             "mode": "team" if self.server.team else "local",
                             "blender_available": blender_available(), "blender_required": self.server.require_blender,
@@ -199,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            if self.path not in {"/ai/check", "/ai/redesign", "/ai/aliyun/check", "/ai/aliyun/redesign", "/ai/volcengine/check", "/ai/volcengine/redesign", "/recognize", "/heritage", "/generate", "/search"}:
+            if self.path not in {"/ai/check", "/ai/redesign", "/ai/aliyun/check", "/ai/aliyun/redesign", "/ai/volcengine/check", "/ai/volcengine/redesign", "/recognize", "/heritage", "/generate", "/search", "/assess-flat"}:
                 raise RequestError("未知接口。", 404, "not_found")
             d, owner = self._payload()
             if self.path.startswith("/ai/"):
@@ -226,7 +226,11 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 if any(self.headers.get(h) for h in ("X-OpenAI-Key", "X-DashScope-Key", "X-Ark-Key")):
                     raise RequestError("矢量和建模功能不需要 API Key，请刷新页面重试。", 400, "unexpected_api_key")
-                if self.path == "/search":
+                if self.path == "/assess-flat":
+                    from flat_assessment import assess_flat
+                    with self.server.operation(owner, "geometry"):
+                        result = assess_flat(d)
+                elif self.path == "/search":
                     from assets9 import search
                     query = d.get("query", "")
                     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 120:

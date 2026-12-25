@@ -43,6 +43,8 @@ const state = {
   originalName: 'logo',
   designImage: null,
   designProof: null,
+  designKind: null,
+  flatAssessmentReady: false,
   revision: 0,
   master: null,
   model: null,
@@ -88,7 +90,8 @@ function updateControls() {
   $('clearKey').disabled = !$('apiKey').value;
   $('showKey').disabled = !$('apiKey').value;
   $('redesign').disabled = state.busy || !keyAvailable || !state.originalImage || !access;
-  $('go').disabled = state.busy || !canUseSource() || !access || !state.blenderReady;
+  $('assessFlat').disabled = state.busy || !state.originalImage || !hasAccessToken() || !state.flatAssessmentReady;
+  $('go').disabled = state.busy || !canUseSource() || !hasAccessToken() || !state.blenderReady;
   $('approved').disabled = state.busy || !state.designImage;
   $('designSave').disabled = state.busy || !state.designImage;
   $('previewSave').disabled = state.busy || !state.master;
@@ -104,16 +107,19 @@ function updateSource() {
   $('designReview').hidden = !state.designImage;
   if (!state.originalImage) {
     $('sourceBadge').textContent = '等待上传';
-    $('sourceHint').textContent = '上传原图后，使用 所选 AI 模型重建设计，再确认用于建模。';
+    $('sourceHint').textContent = '上传原图后自动判断是否已扁平化；仅复杂或不确定的 Logo 需要 AI 重建。';
   } else if (!state.designImage) {
-    $('sourceBadge').textContent = '等待 AI 生图';
-    $('sourceHint').textContent = '原图仅作为设计参考。请填写个人 API Key，生成 AI 平面设计。';
+    $('sourceBadge').textContent = '等待平面设计';
+    $('sourceHint').textContent = '若自动判断未确认平面图，请填写个人 API Key 生成 AI 平面设计。';
   } else {
-    $('sourceBadge').textContent = $('approved').checked ? '已确认 AI 设计' : 'AI 设计待确认';
+    const kind=state.designKind==='original'?'原图':'AI 设计';
+    $('sourceBadge').textContent = $('approved').checked ? '已确认'+kind : kind+'待确认';
     $('sourceHint').textContent = $('approved').checked
       ? '已经确认设计，可以直接生成 3MF。'
       : '请对照原图检查文字、外形与关键色块；不满意可修改要求并重新生图。';
   }
+  $('designTitle').textContent = state.designKind==='original'?'原图直用 · 无需生图':'AI 平面设计';
+  $('designSave').textContent = state.designKind==='original'?'下载确认原图':'下载 AI 平面设计';
   updateControls();
 }
 
@@ -201,7 +207,7 @@ async function runTask(message, action) {
   catch (error) {
     if (error.code === 'master_expired') {
       invalidateGeometry();
-      setStatus('建模会话已过期，请再次点击「生成 3MF」，系统会使用已经确认的 AI 设计重新建立模型。', 'error');
+      setStatus('建模会话已过期，请再次点击「生成 3MF」，系统会使用已经确认的平面设计重新建立模型。', 'error');
     } else setStatus(error.message || '操作未完成，请检查输入后重试。', 'error');
   }
   finally { state.busy = false; updateControls(); }
@@ -236,7 +242,7 @@ function numberValue(id, minimum, maximum, integer = false) {
 
 function recognitionInput() {
   if (!state.originalImage) throw new Error('请先上传 Logo 图片。');
-  if (!canUseSource()) throw new Error('必须先用 AI 图像服务生成并确认平面设计。');
+  if (!canUseSource()) throw new Error('请先确认自动判断通过的原图或 AI 平面设计。');
   return {
     image: state.designImage,
     design_approved: true,
@@ -300,6 +306,7 @@ $('upload').addEventListener('change', () => {
     state.originalImage = null;
     state.designImage = null;
     state.designProof = null;
+    state.designKind = null;
     $('approved').checked = false;
     setImage('original', null);
     setImage('design', null);
@@ -323,9 +330,45 @@ $('upload').addEventListener('change', () => {
     $('originalMeta').textContent = `${dimensions.width} × ${dimensions.height} 像素`;
     $('fileInfo').textContent = `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB`;
     updateSource();
-    setStatus('图片已载入。填写个人 API Key 后点击「生成扁平化设计」。');
+    await applicationReady;
+    await assessOriginal();
   });
 });
+
+async function assessOriginal() {
+  if (!state.originalImage) return;
+  if (!state.flatAssessmentReady) {
+    $('flatResult').textContent='当前云端自动判断尚未就绪，可继续使用 AI 生图。';
+    setStatus('原图已载入，自动判断暂不可用。');
+    return;
+  }
+  $('flatResult').textContent='正在分析纯色色块、渐变、纹理与透明度…';
+  setStatus('正在免费判断是否为扁平 Logo…','running');
+  try {
+    const result=await apiFetch('/assess-flat',{image:state.originalImage});
+    if(result.classification==='flat' && /^[a-f0-9]{64}$/.test(result.design_proof||'')){
+      invalidateGeometry();
+      state.designImage=state.originalImage;
+      state.designProof=result.design_proof;
+      state.designKind='original';
+      $('approved').checked=false;
+      setImage('design',state.designImage);
+      $('designMeta').textContent='保留原始分辨率 · 0 次 AI 生图';
+      $('flatResult').textContent='已识别为扁平化 Logo，直接使用原图，无需 API Key。';
+      $('apiSettings').open=false;
+      setStatus('原图通过平面判断。请确认造型、文字与颜色，再生成 3MF。');
+    }else{
+      $('flatResult').textContent=(result.classification==='uncertain'?'判断不确定：':'建议 AI 平面化：')+(result.reasons?.[0]||'请检查图像。');
+      $('apiSettings').open=true;
+      setStatus('当前原图未通过自动直用判断，可选择生图服务。不会自动调用付费 API。');
+    }
+  }catch(e){
+    $('flatResult').textContent='自动判断未完成：'+e.message;
+    setStatus('可重试自动判断，或继续使用 AI 生图。','error');
+  }
+  updateSource();
+}
+$('assessFlat').addEventListener('click',()=>runTask('正在判断原图…',assessOriginal));
 
 $('apiKey').addEventListener('input', () => {
   state.keyChecked = false;
@@ -411,6 +454,7 @@ $('redesign').addEventListener('click', () => runTask(isArk()?'豆包正在分�
   invalidateGeometry();
   state.designImage = result.image;
   state.designProof = result.design_proof;
+  state.designKind = 'ai';
   $('approved').checked = false;
   setImage('design', result.image);
   $('designMeta').textContent = `${result.vision_model ? 'Seed 2.1 Pro + Seedream 5.5' : (result.model || $('model').value)} · ${dimensions.width} × ${dimensions.height} 像素`;
@@ -421,7 +465,7 @@ $('redesign').addEventListener('click', () => runTask(isArk()?'豆包正在分�
 $('approved').addEventListener('change', () => {
   invalidateGeometry();
   updateSource();
-  setStatus($('approved').checked ? 'AI 设计已确认，可以生成 3MF。' : 'AI 设计尚未确认，请先检查设计。');
+  setStatus($('approved').checked ? '平面设计已确认，可以生成 3MF。' : '设计尚未确认，请先检查。');
 });
 
 
@@ -438,8 +482,8 @@ for (const control of document.querySelectorAll('[data-geometry]')) {
 }
 
 
-$('go').addEventListener('click', () => runTask('正在从 AI 平面设计建立制造几何…', async () => {
-  if (!canUseSource()) throw new Error('请先生成并确认 AI 平面设计。');
+$('go').addEventListener('click', () => runTask('正在从已确认的平面设计建立制造几何…', async () => {
+  if (!canUseSource()) throw new Error('请先确认自动判断通过的原图或 AI 平面设计。');
   const layers = numberValue('layers', 3, 8, true);
   if (!state.master || state.master.revision !== state.revision) await buildMaster();
   const master = state.master;
@@ -471,7 +515,11 @@ $('go').addEventListener('click', () => runTask('正在从 AI 平面设计建立
 
 
 $('designSave').addEventListener('click', () => {
-  if (state.designImage && !state.busy) downloadBlob(base64Blob(state.designImage.split(',')[1], 'image/png'), outputName('png', '-ai-design'));
+  if (state.designImage && !state.busy) {
+    const mime=state.designImage.split(';')[0].slice(5);
+    const ext=mime==='image/jpeg'?'jpg':mime==='image/webp'?'webp':'png';
+    downloadBlob(base64Blob(state.designImage.split(',')[1], mime), outputName(ext, state.designKind==='original'?'-original':'-ai-design'));
+  }
 });
 $('previewSave').addEventListener('click', () => {
   if (state.master && !state.busy) downloadBlob(base64Blob(state.master.preview.split(',')[1], 'image/png'), outputName('png', '-preview-2048'));
@@ -502,6 +550,7 @@ async function loadConfig() {
     if(isArk()&&!state.arkReady){$('provider').value='openai';clearKey();providerSettings();}
     state.tokenRequired = !!config.token_required;
     state.configReady = true;
+    state.flatAssessmentReady = config.flat_assessment===true;
     state.blenderReady = config.blender_available === true && config.blender_required === true;
     $('backendStatus').textContent = state.blenderReady ? '云端 Blender 服务已连接' : 'Blender 服务未就绪，暂不可导出 3MF。';
     $('accessSettings').hidden = !state.tokenRequired;
@@ -539,6 +588,7 @@ export async function importProject(input) {
     state.originalName=p.name;
     state.designImage=null;
     state.designProof=null;
+    state.designKind=null;
     $('approved').checked=false;
     $('upload').value='';
     $('instructions').value='';
@@ -552,7 +602,7 @@ export async function importProject(input) {
     $('forceFill').checked=s.fill_white==='force';
     $('fillWhite').value=s.fill_white==='off'?'off':'auto';
     updateSource();
-    setStatus('制作单已载入。请核对设置，填写自己的 Key 并生成 AI 平面设计。');
+    await assessOriginal();
   } finally {state.busy=false;updateControls();}
 }
 $('projectFile').addEventListener('change',async()=>{
